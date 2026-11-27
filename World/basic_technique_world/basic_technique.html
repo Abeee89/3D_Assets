@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Basic Electrical Techniques & Installation Simulator - Three.js</title>
+    <!-- Tailwind CSS for Clean Technical Training HUD -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js Library (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0b1120;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+    </style>
+</head>
+
+<body class="relative w-screen h-screen overflow-hidden text-slate-100">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+    <!-- Top Header & 3-Module Practical Lab Selector -->
+    <header
+        class="absolute top-3 left-3 right-3 flex flex-col lg:flex-row justify-between items-start lg:items-center pointer-events-none gap-2.5 z-10">
+        <!-- Title & Controls Hint -->
+        <div
+            class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-4 py-2.5 rounded-2xl shadow-2xl pointer-events-auto">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Basic Electrical Techniques &
+                    Work Processes Lab</h1>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Select a practical station below • Click 3D components • Drag
+                to orbit • Scroll to zoom</p>
+        </div>
+
+        <!-- 3 Practical Training Modules -->
+        <div
+            class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1.5 rounded-2xl shadow-xl pointer-events-auto flex items-center gap-1.5 flex-wrap">
+            <button data-mod="splicing"
+                class="mod-btn bg-amber-500 text-slate-950 font-bold text-xs px-3 py-2 rounded-xl transition active:scale-95">
+                1. Cable Stripping & Splicing
+            </button>
+            <button data-mod="phb"
+                class="mod-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-3 py-2 rounded-xl transition active:scale-95">
+                2. PHB, Switch, Lamp & Outlet
+            </button>
+            <button data-mod="pcb"
+                class="mod-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-3 py-2 rounded-xl transition active:scale-95">
+                3. PCB Soldering Lab
+            </button>
+        </div>
+    </header>
+
+    <!-- Right-Side Technique Guide & Step-by-Step Procedure Card -->
+    <aside id="guide-card"
+        class="absolute top-28 lg:top-24 right-3 left-3 sm:left-auto sm:w-84 max-w-sm bg-slate-900/92 backdrop-blur-md border border-amber-500/45 p-4 rounded-2xl shadow-2xl pointer-events-auto z-10 transition-all">
+        <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="guide-badge"
+                class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300">Module
+                1 • Conductor Prep</span>
+            <span id="guide-code" class="mono text-[10px] text-slate-400">PUIL Standard</span>
+        </div>
+
+        <h2 id="guide-title" class="text-sm sm:text-base font-bold text-white">Cable Stripping & Copper Splicing</h2>
+        <p id="guide-desc" class="text-xs text-slate-300 mt-1 leading-relaxed">
+            Properly strip PVC insulation without nicking the copper core, then form tight mechanical splices (Pigtail,
+            Bell Hanger, or Western Union) to ensure low electrical resistance.
+        </p>
+
+        <!-- Step Progress Indicator -->
+        <div class="mt-3 pt-2.5 border-t border-slate-800">
+            <div class="flex items-center justify-between text-[11px] mb-1.5">
+                <span class="text-slate-400">Work Process Step:</span>
+                <span id="guide-step-text" class="mono font-bold text-emerald-400">Step 1/4: Raw NYA Cable</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="guide-progress" class="h-full bg-amber-400 transition-all duration-300" style="width: 25%">
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom Dynamic Workbench Action Deck (Changes per Module) -->
+    <footer class="absolute bottom-3 left-3 right-3 flex flex-col items-center pointer-events-none z-10">
+        <div
+            class="bg-slate-900/92 backdrop-blur-md border border-slate-700/80 p-3 rounded-2xl shadow-2xl pointer-events-auto w-full max-w-4xl">
+
+            <!-- MODULE 1 CONTROLS: Cable Stripping & Splicing (Pigtail, Bell Hanger, Western Union) -->
+            <div id="ctrl-splicing" class="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                <!-- Splice Type Selector -->
+                <div class="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Splice Type:</span>
+                    <button data-splice="pigtail"
+                        class="splice-btn bg-amber-500 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-xl transition">Pigtail
+                        (Ekor Babi)</button>
+                    <button data-splice="bell"
+                        class="splice-btn bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">Bell
+                        Hanger</button>
+                    <button data-splice="western"
+                        class="splice-btn bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">Western
+                        Union</button>
+                </div>
+
+                <!-- Step-by-Step Execution Buttons -->
+                <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end flex-wrap">
+                    <button id="btn-strip"
+                        class="bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/60 text-sky-200 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95">
+                        ✂️ 1. Strip PVC
+                    </button>
+                    <button id="btn-twist"
+                        class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95">
+                        🔧 2. Twist Splice
+                    </button>
+                    <button id="btn-insulate"
+                        class="bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/60 text-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95">
+                        🛡️ 3. Insulate Tape
+                    </button>
+                    <button id="btn-reset-splice"
+                        class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium px-2.5 py-1.5 rounded-xl transition">
+                        Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- MODULE 2 CONTROLS: PHB Panel, Single Switch, Lamp Socket & Grounded Power Outlet -->
+            <div id="ctrl-phb" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button id="btn-phb-mcb"
+                    class="bg-emerald-600/25 border border-emerald-500/60 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-emerald-300">1. PHB Panel MCB</span>
+                        <span id="pill-phb-mcb"
+                            class="mono text-[10px] font-bold px-1.5 rounded bg-emerald-500 text-slate-950">ON</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">⚡ 10A Main Breaker</span>
+                </button>
+
+                <button id="btn-phb-switch"
+                    class="bg-slate-800/90 border border-slate-700 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-amber-300">2. Wall Switch</span>
+                        <span id="pill-phb-switch"
+                            class="mono text-[10px] font-bold px-1.5 rounded bg-slate-600 text-white">OFF</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">🔘 Toggle Lamp Fitting</span>
+                </button>
+
+                <button id="btn-phb-ground"
+                    class="bg-emerald-600/25 border border-emerald-500/60 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-lime-300">3. PE Grounding</span>
+                        <span id="pill-phb-ground"
+                            class="mono text-[10px] font-bold px-1.5 rounded bg-lime-400 text-slate-950">CONNECTED</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">⏚ Green-Yellow Earth</span>
+                </button>
+
+                <button id="btn-phb-testplug"
+                    class="bg-sky-500/25 border border-sky-400/60 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-sky-300">4. Outlet Tester</span>
+                        <span id="pill-phb-outlet"
+                            class="mono text-[10px] font-bold px-1.5 rounded bg-sky-400 text-slate-950">220V + PE</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">🔌 Verify Socket Polarity</span>
+                </button>
+            </div>
+
+            <!-- MODULE 3 CONTROLS: PCB Electronic Component Soldering -->
+            <div id="ctrl-pcb" class="hidden flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 text-xs text-slate-300">
+                    <span
+                        class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 mono text-[11px] text-amber-400">Iron
+                        Tip: 350°C</span>
+                    <span>Solder Resistor, Capacitor & LED leads onto copper pads:</span>
+                </div>
+
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                    <button id="btn-pcb-insert"
+                        class="bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/60 text-sky-200 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95">
+                        📌 1. Insert Leads
+                    </button>
+                    <button id="btn-pcb-solder"
+                        class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95">
+                        🔥 2. Heat & Solder Joint
+                    </button>
+                    <button id="btn-pcb-trim"
+                        class="bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/60 text-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95">
+                        ✂️ 3. Trim Excess Leads
+                    </button>
+                    <button id="btn-pcb-power"
+                        class="bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95">
+                        ⚡ 4. Test Circuit LED
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Global Three.js & Practical Lab Simulation State
+         */
+        let scene, camera, renderer, clock;
+        let raycaster, mouse;
+        let interactiveMeshes = [];
+
+        const state = {
+            activeModule: 'splicing', // 'splicing' | 'phb' | 'pcb'
+            // Module 1: Cable Stripping & Splicing
+            spliceType: 'pigtail',    // 'pigtail' | 'bell' | 'western'
+            spliceStage: 0,           // 0: Raw Jacket, 1: Stripped Copper, 2: Twisted Splice, 3: Insulated Tape
+            // Module 2: Building Installation (PHB, Switch, Lamp, Grounded Outlet)
+            phbMcbOn: true,
+            wallSwitchOn: false,
+            groundConnected: true,
+            // Module 3: PCB Soldering
+            pcbStage: 0,              // 0: Bare PCB, 1: Leads Inserted, 2: Solder Fillets Formed, 3: Leads Trimmed
+            pcbPowered: false,
+            ironAnimTimer: 0
+        };
+
+        // 3D Scene Group References
+        const groups = {
+            splicing: null,
+            phb: null,
+            pcb: null
+        };
+
+        // Dynamic 3D Object References for Animations & State Changes
+        const objs = {
+            // Module 1: Splicing
+            stripperTool: null,
+            spliceContainer: null,
+            // Module 2: PHB Installation
+            mcbLever: null,
+            switchRocker: null,
+            lampBulbMat: null,
+            lampPointLight: null,
+            groundWireMesh: null,
+            outletTesterLedMat: null,
+            phbFlowOrbs: [],
+            // Module 3: PCB Soldering
+            pcbLeadsGroup: null,
+            pcbExcessTips: [],
+            pcbSolderCones: [],
+            pcbLedMat: null,
+            solderingIron: null,
+            solderSmoke: []
+        };
+
+        // Smooth Orbit Camera State
+        const camState = {
+            theta: 0.25,
+            phi: 1.05,
+            radius: 4.6,
+            target: new THREE.Vector3(0, 0.95, 0),
+            desiredTheta: 0.25,
+            desiredPhi: 1.05,
+            desiredRadius: 4.6,
+            desiredTarget: new THREE.Vector3(0, 0.95, 0),
+            isDragging: false,
+            prevMouse: { x: 0, y: 0 },
+            pinchDist: 0
+        };
+
+        /**
+         * Helper: Creates a shadow-casting box mesh with optional click key
+         */
+        function makeBox(w, h, d, material, clickKey = null) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            if (clickKey) {
+                mesh.userData.clickKey = clickKey;
+                interactiveMeshes.push(mesh);
+            }
+            return mesh;
+        }
+
+        /**
+         * Helper: Creates clean canvas label textures
+         */
+        function makeLabelTex(text, sub = '', bg = '#0f172a', fg = '#fbbf24') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 192;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 512, 192);
+            ctx.strokeStyle = fg;
+            ctx.lineWidth = 8;
+            ctx.strokeRect(8, 8, 496, 176);
+
+            ctx.fillStyle = fg;
+            ctx.font = '800 42px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, sub ? 70 : 96);
+
+            if (sub) {
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = '600 24px JetBrains Mono, monospace';
+                ctx.fillText(sub, 256, 134);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        /**
+         * Initialize Three.js Scene, Workbench, Lighting, and 3 Training Stations
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0b1120);
+            scene.fog = new THREE.FogExp2(0x0b1120, 0.032);
+
+            camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            setupLights();
+            buildTrainingWorkbench();
+
+            // Build all 3 Practical Technique Stations
+            buildSplicingStation();
+            buildPHBInstallationStation();
+            buildPCBSolderingStation();
+
+            clock = new THREE.Clock();
+            setupEvents();
+            switchModule('splicing');
+        }
+
+        /**
+         * Workshop Lighting
+         */
+        function setupLights() {
+            const hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.85);
+            scene.add(hemi);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+            dirLight.position.set(4, 8, 5);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 20;
+            const d = 4.5;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+
+            // Dynamic Lamp Light for Module 2
+            objs.lampPointLight = new THREE.PointLight(0xfbbf24, 0, 3.8);
+            objs.lampPointLight.position.set(0.35, 2.05, 0.35);
+            scene.add(objs.lampPointLight);
+        }
+
+        /**
+         * Builds the ESD-Safe Electrical Training Workbench
+         */
+        function buildTrainingWorkbench() {
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(30, 30),
+                new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.9 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            // Wooden Workbench Table Top (Top surface at Y = 0.80)
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x92623a, roughness: 0.65 });
+            const tableTop = makeBox(4.8, 0.14, 2.8, woodMat);
+            tableTop.position.set(0, 0.73, 0);
+            scene.add(tableTop);
+
+            // ESD Anti-Static Green Work Mat on Table
+            const esdMat = makeBox(3.8, 0.015, 2.1, new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.75 }));
+            esdMat.position.set(0, 0.808, 0.05);
+            scene.add(esdMat);
+
+            // Steel Table Legs
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+            [[-2.2, -1.2], [2.2, -1.2], [-2.2, 1.2], [2.2, 1.2]].forEach(([lx, lz]) => {
+                const leg = makeBox(0.12, 0.66, 0.12, steelMat);
+                leg.position.set(lx, 0.33, lz);
+                scene.add(leg);
+            });
+        }
+
+        /**
+         * =========================================================================
+         * MODULE 1: CABLE STRIPPING & SPLICING (PIGTAIL, BELL HANGER, WESTERN UNION)
+         * =========================================================================
+         */
+        function buildSplicingStation() {
+            groups.splicing = new THREE.Group();
+            groups.splicing.position.set(0, 0.82, 0.05);
+            scene.add(groups.splicing);
+
+            // Wire Stripper Pliers resting beside the conductors
+            objs.stripperTool = new THREE.Group();
+            objs.stripperTool.position.set(-1.15, 0.05, 0.52);
+            objs.stripperTool.rotation.y = 0.45;
+            groups.splicing.add(objs.stripperTool);
+
+            const handleMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+            const jawMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 });
+
+            const h1 = makeBox(0.55, 0.04, 0.06, handleMat);
+            h1.position.set(-0.25, 0, -0.05);
+            h1.rotation.y = 0.15;
+            const h2 = makeBox(0.55, 0.04, 0.06, handleMat);
+            h2.position.set(-0.25, 0, 0.05);
+            h2.rotation.y = -0.15;
+            const jaw = makeBox(0.28, 0.03, 0.08, jawMat);
+            jaw.position.set(0.12, 0, 0);
+            objs.stripperTool.add(h1, h2, jaw);
+
+            // Roll of Black PVC Electrical Insulation Tape
+            const tapeRoll = new THREE.Mesh(
+                new THREE.TorusGeometry(0.16, 0.055, 12, 24),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+            );
+            tapeRoll.rotation.x = Math.PI / 2;
+            tapeRoll.position.set(1.25, 0.055, 0.52);
+            tapeRoll.castShadow = true;
+            groups.splicing.add(tapeRoll);
+
+            // Dynamic Container for the 3D Wire Splice Geometry
+            objs.spliceContainer = new THREE.Group();
+            objs.spliceContainer.position.set(0, 0.16, -0.05);
+            groups.splicing.add(objs.spliceContainer);
+
+            rebuildSpliceGeometry();
+        }
+
+        /**
+         * Procedurally generates accurate 3D geometry for Pigtail, Bell Hanger, and Western Union splices
+         * across all 4 work process stages (0: Unstripped, 1: Stripped, 2: Twisted, 3: Insulated)
+         */
+        function rebuildSpliceGeometry() {
+            const container = objs.spliceContainer;
+            if (!container) return;
+            while (container.children.length > 0) {
+                container.remove(container.children[0]);
+            }
+
+            const pvcBrown = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.45 });
+            const pvcBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45 });
+            const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.22 });
+            const tapeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
+
+            const type = state.spliceType;
+            const stage = state.spliceStage;
+
+            // --- CASE A: PIGTAIL SPLICE (Parallel conductors twisted together at tip) ---
+            if (type === 'pigtail') {
+                [-0.08, 0.08].forEach((zOff, idx) => {
+                    const jacketMat = idx === 0 ? pvcBrown : pvcBlue;
+                    // Insulated base section (Left)
+                    const baseLen = stage === 0 ? 1.45 : 0.85;
+                    const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, baseLen, 16), jacketMat);
+                    jacket.rotation.z = Math.PI / 2;
+                    jacket.position.set(-1.1 + baseLen / 2, 0, zOff);
+                    jacket.castShadow = true;
+                    container.add(jacket);
+
+                    // Stage 1: Stripped straight copper ends ready for twisting
+                    if (stage === 1) {
+                        const bare = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.65, 14), copperMat);
+                        bare.rotation.z = Math.PI / 2;
+                        bare.position.set(0.08, 0, zOff);
+                        bare.castShadow = true;
+                        container.add(bare);
+                    }
+                });
+
+                // Stage 2 & 3: Helical Twisted Pigtail Copper Core
+                if (stage >= 2) {
+                    for (let i = 0; i < 14; i++) {
+                        const t = i / 14;
+                        const angle = t * Math.PI * 5;
+                        const x = -0.22 + t * 0.68;
+                        const r = 0.034 * (1 - t * 0.25);
+
+                        const strand1 = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), copperMat);
+                        strand1.position.set(x, Math.sin(angle) * r, Math.cos(angle) * r);
+                        container.add(strand1);
+
+                        const strand2 = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), copperMat);
+                        strand2.position.set(x, Math.sin(angle + Math.PI) * r, Math.cos(angle + Math.PI) * r);
+                        container.add(strand2);
+                    }
+                }
+
+                // Stage 3: Black PVC Insulation Tape / Wire-Nut Cap over Pigtail
+                if (stage === 3) {
+                    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.082, 0.78, 18), tapeMat);
+                    cap.rotation.z = Math.PI / 2;
+                    cap.position.set(0.12, 0, 0);
+                    cap.castShadow = true;
+                    container.add(cap);
+                }
+            }
+
+            // --- CASE B: BELL HANGER SPLICE (Opposing wires hooked & wrapped around each other) ---
+            if (type === 'bell') {
+                // Left wire (Brown) & Right wire (Blue) facing each other
+                const leftLen = stage === 0 ? 1.15 : 0.72;
+                const leftJacket = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, leftLen, 16), pvcBrown);
+                leftJacket.rotation.z = Math.PI / 2;
+                leftJacket.position.set(-1.35 + leftLen / 2, 0, 0.03);
+                container.add(leftJacket);
+
+                const rightJacket = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, leftLen, 16), pvcBlue);
+                rightJacket.rotation.z = Math.PI / 2;
+                rightJacket.position.set(1.35 - leftLen / 2, 0, -0.03);
+                container.add(rightJacket);
+
+                if (stage === 1) {
+                    // Stripped overlapping bare copper ends with U-hooks
+                    const bareL = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.65, 14), copperMat);
+                    bareL.rotation.z = Math.PI / 2;
+                    bareL.position.set(-0.32, 0, 0.04);
+                    container.add(bareL);
+
+                    const bareR = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.65, 14), copperMat);
+                    bareR.rotation.z = Math.PI / 2;
+                    bareR.position.set(0.32, 0, -0.04);
+                    container.add(bareR);
+                }
+
+                if (stage >= 2) {
+                    // Central hooked core + 4 tight turns on each side
+                    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.25, 14), copperMat);
+                    core.rotation.z = Math.PI / 2;
+                    container.add(core);
+
+                    for (let i = 0; i < 16; i++) {
+                        const x = -0.45 + (i / 15) * 0.90;
+                        if (Math.abs(x) < 0.12) continue; // Center hook interlock
+                        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.022, 8, 16), copperMat);
+                        ring.rotation.y = Math.PI / 2;
+                        ring.position.set(x, 0, 0);
+                        container.add(ring);
+                    }
+                }
+
+                if (stage === 3) {
+                    const tapeWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 1.38, 18), tapeMat);
+                    tapeWrap.rotation.z = Math.PI / 2;
+                    container.add(tapeWrap);
+                }
+            }
+
+            // --- CASE C: WESTERN UNION SPLICE (Long-neck high-tensile inline splice) ---
+            if (type === 'western') {
+                const jLen = stage === 0 ? 1.25 : 0.65;
+                const leftJacket = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, jLen, 16), pvcBrown);
+                leftJacket.rotation.z = Math.PI / 2;
+                leftJacket.position.set(-1.45 + jLen / 2, 0, 0);
+                container.add(leftJacket);
+
+                const rightJacket = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, jLen, 16), pvcBlue);
+                rightJacket.rotation.z = Math.PI / 2;
+                rightJacket.position.set(1.45 - jLen / 2, 0, 0);
+                container.add(rightJacket);
+
+                if (stage === 1) {
+                    const bareL = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.85, 14), copperMat);
+                    bareL.rotation.z = Math.PI / 2;
+                    bareL.position.set(-0.38, 0.03, 0.03);
+                    container.add(bareL);
+
+                    const bareR = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.85, 14), copperMat);
+                    bareR.rotation.z = Math.PI / 2;
+                    bareR.position.set(0.38, -0.03, -0.03);
+                    container.add(bareR);
+                }
+
+                if (stage >= 2) {
+                    // Long center twist neck + tight end wraps (Western Union signature geometry)
+                    for (let i = 0; i < 22; i++) {
+                        const t = i / 21;
+                        const x = -0.68 + t * 1.36;
+                        if (Math.abs(x) < 0.28) {
+                            // Long twist neck in center
+                            const a = t * Math.PI * 6;
+                            const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), copperMat);
+                            s1.position.set(x, Math.sin(a) * 0.028, Math.cos(a) * 0.028);
+                            const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), copperMat);
+                            s2.position.set(x, Math.sin(a + Math.PI) * 0.028, Math.cos(a + Math.PI) * 0.028);
+                            container.add(s1, s2);
+                        } else {
+                            // Tightly wound shoulder coils
+                            const coil = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.021, 8, 16), copperMat);
+                            coil.rotation.y = Math.PI / 2;
+                            coil.position.set(x, 0, 0);
+                            container.add(coil);
+                        }
+                    }
+                }
+
+                if (stage === 3) {
+                    const tapeWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 1.68, 18), tapeMat);
+                    tapeWrap.rotation.z = Math.PI / 2;
+                    container.add(tapeWrap);
+                }
+            }
+        }
+
+        /**
+         * =========================================================================
+         * MODULE 2: BUILDING INSTALLATION (PHB PANEL, SWITCH, LAMP & GROUNDED OUTLET)
+         * =========================================================================
+         */
+        function buildPHBInstallationStation() {
+            groups.phb = new THREE.Group();
+            groups.phb.position.set(0, 0.82, -0.15);
+            groups.phb.visible = false;
+            scene.add(groups.phb);
+
+            // Vertical MDF Installation Practice Board mounted on Workbench
+            const boardMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
+            const board = makeBox(2.9, 1.85, 0.08, boardMat);
+            board.position.set(0, 0.925, -0.35);
+            groups.phb.add(board);
+
+            const pvcConduitMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+            const copperBarMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.3 });
+
+            // 1. PHB (Perangkat Hubung Bagi) Mini Distribution Box (Left)
+            const phbBox = makeBox(0.68, 0.82, 0.18, new THREE.MeshStandardMaterial({ color: 0x1e293b }), 'phb_mcb');
+            phbBox.position.set(-0.95, 1.15, -0.22);
+            groups.phb.add(phbBox);
+
+            // MCB Module inside PHB
+            const mcbBody = makeBox(0.18, 0.36, 0.14, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 'phb_mcb');
+            mcbBody.position.set(-1.05, 1.18, -0.10);
+            groups.phb.add(mcbBody);
+
+            objs.mcbLever = new THREE.Group();
+            objs.mcbLever.position.set(-1.05, 1.18, -0.02);
+            objs.mcbLever.rotation.x = -0.45;
+            groups.phb.add(objs.mcbLever);
+            const leverArm = makeBox(0.11, 0.03, 0.06, new THREE.MeshStandardMaterial({ color: 0xdc2626 }), 'phb_mcb');
+            leverArm.position.z = 0.03;
+            objs.mcbLever.add(leverArm);
+
+            // Neutral Busbar (Blue) & PE Grounding Busbar (Green/Yellow) inside PHB
+            const nBar = makeBox(0.22, 0.07, 0.06, new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+            nBar.position.set(-0.78, 1.32, -0.11);
+            groups.phb.add(nBar);
+
+            const peBar = makeBox(0.22, 0.07, 0.06, new THREE.MeshStandardMaterial({ color: 0x16a34a }), 'phb_ground');
+            peBar.position.set(-0.78, 1.02, -0.11);
+            groups.phb.add(peBar);
+
+            // 2. Junction Box (T-Dos) at Top Center
+            const tDos = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.14, 0.08, 16),
+                pvcConduitMat
+            );
+            tDos.rotation.x = Math.PI / 2;
+            tDos.position.set(-0.15, 1.48, -0.28);
+            groups.phb.add(tDos);
+
+            // PVC Conduits connecting PHB -> T-Dos -> Switch, Lamp, and Grounded Outlet
+            const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.65, 10), pvcConduitMat);
+            c1.rotation.z = Math.PI / 2;
+            c1.position.set(-0.55, 1.48, -0.29);
+            groups.phb.add(c1);
+
+            const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.65, 10), pvcConduitMat);
+            c2.position.set(-0.15, 1.12, -0.29);
+            groups.phb.add(c2);
+
+            const c3 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.95, 10), pvcConduitMat);
+            c3.rotation.z = Math.PI / 2;
+            c3.position.set(0.35, 1.48, -0.29);
+            groups.phb.add(c3);
+
+            const c4 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.65, 10), pvcConduitMat);
+            c4.position.set(0.85, 1.12, -0.29);
+            groups.phb.add(c4);
+
+            // 3. Single Wall Switch (Bottom Center)
+            const swPlate = makeBox(0.32, 0.32, 0.06, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 'phb_switch');
+            swPlate.position.set(-0.15, 0.72, -0.28);
+            groups.phb.add(swPlate);
+
+            objs.switchRocker = makeBox(0.12, 0.18, 0.04, new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }), 'phb_switch');
+            objs.switchRocker.position.set(-0.15, 0.72, -0.24);
+            objs.switchRocker.rotation.x = 0.25;
+            groups.phb.add(objs.switchRocker);
+
+            // 4. Ceiling Lamp Fitting & Bulb (Top Right)
+            const fitting = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+            fitting.rotation.x = Math.PI / 2;
+            fitting.position.set(0.85, 1.48, -0.27);
+            groups.phb.add(fitting);
+
+            objs.lampBulbMat = new THREE.MeshStandardMaterial({
+                color: 0xfef3c7,
+                emissive: 0xfbbf24,
+                emissiveIntensity: 0.02,
+                roughness: 0.15
+            });
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), objs.lampBulbMat);
+            bulb.position.set(0.85, 1.48, -0.14);
+            bulb.userData.clickKey = 'phb_switch';
+            interactiveMeshes.push(bulb);
+            groups.phb.add(bulb);
+
+            // 5. Grounded Power Outlet (Stop Kontak + PE Earth Pin) (Bottom Right)
+            const outletPlate = makeBox(0.34, 0.34, 0.07, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 'phb_ground');
+            outletPlate.position.set(0.85, 0.72, -0.28);
+            groups.phb.add(outletPlate);
+
+            // Earth Clip Contacts (Brass)
+            const earthClip = makeBox(0.05, 0.24, 0.03, copperBarMat, 'phb_ground');
+            earthClip.position.set(0.85, 0.72, -0.23);
+            groups.phb.add(earthClip);
+
+            // Visible Green-Yellow PE Grounding Conductor to Earth Rod
+            const gndCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-0.78, 1.02, -0.10),
+                new THREE.Vector3(0.35, 0.42, -0.22),
+                new THREE.Vector3(0.85, 0.72, -0.24)
+            ]);
+            objs.groundWireMesh = new THREE.Mesh(
+                new THREE.TubeGeometry(gndCurve, 24, 0.016, 8, false),
+                new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x4d7c0f, emissiveIntensity: 0.4 })
+            );
+            groups.phb.add(objs.groundWireMesh);
+
+            // Outlet Polarity & Ground Verification LED indicator
+            objs.outletTesterLedMat = new THREE.MeshStandardMaterial({
+                color: 0x10b981,
+                emissive: 0x10b981,
+                emissiveIntensity: 1.4
+            });
+            const testerLed = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), objs.outletTesterLedMat);
+            testerLed.position.set(0.85, 0.84, -0.23);
+            groups.phb.add(testerLed);
+        }
+
+        /**
+         * =========================================================================
+         * MODULE 3: PCB ELECTRONIC COMPONENT SOLDERING STATION
+         * =========================================================================
+         */
+        function buildPCBSolderingStation() {
+            groups.pcb = new THREE.Group();
+            groups.pcb.position.set(0, 0.82, 0.05);
+            groups.pcb.visible = false;
+            scene.add(groups.pcb);
+
+            // PCB Holder Vise Clamp
+            const viseMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+            const viseLeft = makeBox(0.14, 0.18, 1.15, viseMat);
+            viseLeft.position.set(-0.75, 0.09, 0);
+            groups.pcb.add(viseLeft);
+
+            const viseRight = makeBox(0.14, 0.18, 1.15, viseMat);
+            viseRight.position.set(0.75, 0.09, 0);
+            groups.pcb.add(viseRight);
+
+            // FR-4 Green Solder-Mask Printed Circuit Board (PCB)
+            const pcbMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.35, metalness: 0.15 });
+            const pcbBoard = makeBox(1.42, 0.035, 1.05, pcbMat);
+            pcbBoard.position.set(0, 0.14, 0);
+            groups.pcb.add(pcbBoard);
+
+            // Copper Etched Traces & Gold-Plated Through-Hole Pads on Top of PCB
+            const padMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 });
+            const traceMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.3 });
+
+            const trace1 = makeBox(0.95, 0.005, 0.04, traceMat);
+            trace1.position.set(0, 0.16, -0.22);
+            groups.pcb.add(trace1);
+
+            const trace2 = makeBox(0.95, 0.005, 0.04, traceMat);
+            trace2.position.set(0, 0.16, 0.22);
+            groups.pcb.add(trace2);
+
+            // 6 Copper Pad Rings + Electronic Components (Resistor, Electrolytic Capacitor, LED)
+            const padPositions = [
+                [-0.45, -0.22], [-0.45, 0.22], // Resistor pads
+                [0.0, -0.22], [0.0, 0.22],   // Capacitor pads
+                [0.45, -0.22], [0.45, 0.22]   // LED pads
+            ];
+
+            padPositions.forEach(([px, pz]) => {
+                const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.008, 16), padMat);
+                pad.position.set(px, 0.161, pz);
+                groups.pcb.add(pad);
+
+                // Shiny Conical Solder Fillet (Appears in Stage 2!)
+                const solderMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 });
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.055, 16), solderMat);
+                cone.position.set(px, 0.188, pz);
+                cone.visible = false;
+                groups.pcb.add(cone);
+                objs.pcbSolderCones.push(cone);
+            });
+
+            // Electronic Component Bodies & Wire Leads Group (Appears in Stage 1+)
+            objs.pcbLeadsGroup = new THREE.Group();
+            objs.pcbLeadsGroup.visible = false;
+            groups.pcb.add(objs.pcbLeadsGroup);
+
+            const wireMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
+
+            // 1. Axial Resistor (Left)
+            const resBody = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.045, 0.045, 0.24, 14),
+                new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
+            );
+            resBody.rotation.x = Math.PI / 2;
+            resBody.position.set(-0.45, 0.22, 0);
+            objs.pcbLeadsGroup.add(resBody);
+
+            // 2. Electrolytic Capacitor (Center)
+            const capBody = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.085, 0.085, 0.26, 18),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+            );
+            capBody.position.set(0.0, 0.31, 0);
+            objs.pcbLeadsGroup.add(capBody);
+
+            // 3. 5mm Indicator LED (Right)
+            objs.pcbLedMat = new THREE.MeshStandardMaterial({
+                color: 0xef4444,
+                emissive: 0xef4444,
+                emissiveIntensity: 0.1,
+                roughness: 0.2
+            });
+            const ledDome = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), objs.pcbLedMat);
+            ledDome.position.set(0.45, 0.29, 0);
+            objs.pcbLeadsGroup.add(ledDome);
+
+            // Component Wire Leads & Trimmable Excess Tips
+            padPositions.forEach(([px, pz]) => {
+                const leadBase = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8), wireMat);
+                leadBase.position.set(px, 0.20, pz);
+                objs.pcbLeadsGroup.add(leadBase);
+
+                // Long untrimmed lead tip protruding above pad (Trimmed off in Stage 3!)
+                const excessTip = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.16, 8), wireMat);
+                excessTip.position.set(px, 0.32, pz);
+                objs.pcbLeadsGroup.add(excessTip);
+                objs.pcbExcessTips.push(excessTip);
+            });
+
+            // Soldering Iron Tool (Animates down to PCB during Stage 2)
+            objs.solderingIron = new THREE.Group();
+            objs.solderingIron.position.set(0.85, 0.65, 0.35);
+            objs.solderingIron.rotation.set(0.35, -0.4, 0.55);
+            groups.pcb.add(objs.solderingIron);
+
+            const grip = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.045, 0.055, 0.45, 14),
+                new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.5 })
+            );
+            grip.position.y = 0.25;
+            objs.solderingIron.add(grip);
+
+            const tip = new THREE.Mesh(
+                new THREE.ConeGeometry(0.025, 0.35, 12),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0xf97316, emissiveIntensity: 0.45, metalness: 0.9 })
+            );
+            tip.rotation.x = Math.PI;
+            tip.position.y = -0.15;
+            objs.solderingIron.add(tip);
+        }
+
+        /**
+         * Switches Between the 3 Practical Modules & Updates Camera + HUD
+         */
+        function switchModule(modKey) {
+            state.activeModule = modKey;
+
+            groups.splicing.visible = (modKey === 'splicing');
+            groups.phb.visible = (modKey === 'phb');
+            groups.pcb.visible = (modKey === 'pcb');
+
+            document.getElementById('ctrl-splicing').classList.toggle('hidden', modKey !== 'splicing');
+            document.getElementById('ctrl-phb').classList.toggle('hidden', modKey !== 'phb');
+            document.getElementById('ctrl-pcb').classList.toggle('hidden', modKey !== 'pcb');
+
+            document.querySelectorAll('.mod-btn').forEach(btn => {
+                const active = btn.getAttribute('data-mod') === modKey;
+                btn.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold', 'text-slate-300', 'font-medium');
+                if (active) {
+                    btn.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
+                } else {
+                    btn.classList.add('text-slate-300', 'font-medium');
+                }
+            });
+
+            if (modKey === 'splicing') {
+                camState.desiredTheta = 0.22;
+                camState.desiredPhi = 0.98;
+                camState.desiredRadius = 4.2;
+                camState.desiredTarget.set(0, 0.95, 0.05);
+                syncSplicingHUD();
+            } else if (modKey === 'phb') {
+                camState.desiredTheta = 0.18;
+                camState.desiredPhi = 1.32;
+                camState.desiredRadius = 4.6;
+                camState.desiredTarget.set(0, 1.65, -0.2);
+                syncPHBHUD();
+            } else if (modKey === 'pcb') {
+                camState.desiredTheta = 0.28;
+                camState.desiredPhi = 0.92;
+                camState.desiredRadius = 3.5;
+                camState.desiredTarget.set(0, 0.96, 0.05);
+                syncPCBHUD();
+            }
+        }
+
+        /**
+         * Updates Module 1 HUD & Progress
+         */
+        function syncSplicingHUD() {
+            const names = {
+                pigtail: 'Pigtail Splice (Sambungan Ekor Babi)',
+                bell: 'Bell Hanger Splice (Sambungan Puntir)',
+                western: 'Western Union Inline Splice'
+            };
+            const steps = [
+                'Step 1/4: Measure & inspect unstripped NYA conductor',
+                'Step 2/4: Strip PVC insulation cleanly without nicking copper',
+                'Step 3/4: Twist bare copper tightly with combination pliers',
+                'Step 4/4: Wrap overlapping PVC insulation tape (Complete!)'
+            ];
+            document.getElementById('guide-badge').textContent = 'Module 1 • Conductor Splicing';
+            document.getElementById('guide-code').textContent = 'NYA 1.5–2.5mm²';
+            document.getElementById('guide-title').textContent = names[state.spliceType];
+            document.getElementById('guide-desc').textContent = 'Use a wire stripper at the correct gauge notch so the solid copper core is not weakened, then twist tightly for maximum mechanical strength and conductivity.';
+            document.getElementById('guide-step-text').textContent = steps[state.spliceStage];
+            document.getElementById('guide-progress').style.width = `${(state.spliceStage + 1) * 25}%`;
+        }
+
+        /**
+         * Updates Module 2 (PHB, Switch, Lamp, Grounded Outlet) 3D State & HUD
+         */
+        function syncPHBHUD() {
+            const lampEnergized = state.phbMcbOn && state.wallSwitchOn;
+            const outletEnergized = state.phbMcbOn;
+
+            objs.mcbLever.rotation.x = state.phbMcbOn ? -0.45 : 0.45;
+            objs.switchRocker.rotation.x = state.wallSwitchOn ? -0.25 : 0.25;
+
+            objs.lampBulbMat.emissiveIntensity = lampEnergized ? 1.8 : 0.02;
+            objs.lampPointLight.intensity = lampEnergized ? 1.6 : 0;
+
+            objs.groundWireMesh.visible = state.groundConnected;
+            objs.outletTesterLedMat.color.setHex(outletEnergized ? (state.groundConnected ? 0x10b981 : 0xf59e0b) : 0x475569);
+            objs.outletTesterLedMat.emissive.setHex(outletEnergized ? (state.groundConnected ? 0x10b981 : 0xf59e0b) : 0x000000);
+
+            document.getElementById('pill-phb-mcb').textContent = state.phbMcbOn ? 'ON' : 'OFF';
+            document.getElementById('pill-phb-switch').textContent = state.wallSwitchOn ? 'ON' : 'OFF';
+            document.getElementById('pill-phb-ground').textContent = state.groundConnected ? 'CONNECTED' : 'OPEN!';
+            document.getElementById('pill-phb-outlet').textContent = !outletEnergized ? '0V OFF' : (state.groundConnected ? '220V + PE' : 'NO EARTH!');
+
+            document.getElementById('guide-badge').textContent = 'Module 2 • Building Installation';
+            document.getElementById('guide-code').textContent = 'PHB + PUIL Grounding';
+            document.getElementById('guide-title').textContent = 'PHB Panel, Switch, Lamp & Grounded Outlet';
+            document.getElementById('guide-desc').textContent = 'Phase (Brown) passes through the PHB MCB to the wall switch and outlet; Neutral (Blue) returns to the N-busbar; Protective Earth (Green-Yellow) bonds the outlet ground terminal.';
+
+            const pct = (state.phbMcbOn ? 35 : 0) + (state.wallSwitchOn ? 30 : 0) + (state.groundConnected ? 35 : 0);
+            document.getElementById('guide-step-text').textContent = state.groundConnected
+                ? (lampEnergized ? 'Verified: Lamp ON & Outlet Grounded (PE OK)' : 'Ready: Toggle Wall Switch to test lamp circuit')
+                : 'Warning: PE Ground disconnected! Reconnect Earth wire';
+            document.getElementById('guide-progress').style.width = `${Math.max(25, pct)}%`;
+        }
+
+        /**
+         * Updates Module 3 (PCB Soldering) 3D State & HUD
+         */
+        function syncPCBHUD() {
+            objs.pcbLeadsGroup.visible = (state.pcbStage >= 1);
+            objs.pcbSolderCones.forEach(c => c.visible = (state.pcbStage >= 2));
+            objs.pcbExcessTips.forEach(t => t.visible = (state.pcbStage >= 1 && state.pcbStage < 3));
+
+            const ledLit = state.pcbPowered && state.pcbStage >= 2;
+            objs.pcbLedMat.emissiveIntensity = ledLit ? 2.0 : 0.1;
+
+            const stepLabels = [
+                'Step 1/4: Inspect clean FR-4 copper pads on PCB',
+                'Step 2/4: Component leads inserted through PCB holes',
+                'Step 3/4: Shiny volcano-shaped solder joints formed!',
+                'Step 4/4: Excess leads trimmed flush & circuit tested!'
+            ];
+
+            document.getElementById('guide-badge').textContent = 'Module 3 • Electronic Assembly';
+            document.getElementById('guide-code').textContent = 'IPC-A-610 Soldering';
+            document.getElementById('guide-title').textContent = 'PCB Through-Hole Soldering';
+            document.getElementById('guide-desc').textContent = 'Insert Resistor, Capacitor, and LED leads into the PCB pads. Heat both pad and lead simultaneously at 350°C, apply rosin-core solder into a smooth concave fillet, then trim excess leads.';
+            document.getElementById('guide-step-text').textContent = ledLit ? 'Circuit Powered: LED Illuminated ✓' : stepLabels[state.pcbStage];
+            document.getElementById('guide-progress').style.width = `${(state.pcbStage + 1) * 25}%`;
+        }
+
+        /**
+         * Updates Smooth Orbit Camera
+         */
+        function updateCamera() {
+            camState.theta += (camState.desiredTheta - camState.theta) * 0.12;
+            camState.phi += (camState.desiredPhi - camState.phi) * 0.12;
+            camState.radius += (camState.desiredRadius - camState.radius) * 0.12;
+            camState.target.lerp(camState.desiredTarget, 0.12);
+
+            const { theta, phi, radius, target } = camState;
+            camera.position.x = target.x + radius * Math.sin(phi) * Math.sin(theta);
+            camera.position.y = target.y + radius * Math.cos(phi);
+            camera.position.z = target.z + radius * Math.sin(phi) * Math.cos(theta);
+            camera.lookAt(target);
+        }
+
+        /**
+         * Sets up Mouse/Touch Orbit, 3D Raycast Clicks & Button Controls
+         */
+        function setupEvents() {
+            const canvas = renderer.domElement;
+            let downPos = { x: 0, y: 0 };
+
+            canvas.addEventListener('mousedown', (e) => {
+                camState.isDragging = true;
+                camState.prevMouse = { x: e.clientX, y: e.clientY };
+                downPos = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!camState.isDragging) return;
+                const dx = e.clientX - camState.prevMouse.x;
+                const dy = e.clientY - camState.prevMouse.y;
+                camState.desiredTheta -= dx * 0.007;
+                camState.desiredPhi = Math.max(0.25, Math.min(Math.PI / 2 - 0.05, camState.desiredPhi - dy * 0.007));
+                camState.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mouseup', (e) => {
+                camState.isDragging = false;
+                if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 6 && e.target === canvas) {
+                    handle3DClick(e.clientX, e.clientY);
+                }
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camState.desiredRadius = Math.max(2.2, Math.min(9.5, camState.desiredRadius + e.deltaY * 0.005));
+            }, { passive: false });
+
+            // Touch Orbit & Tap
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    camState.isDragging = true;
+                    camState.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    downPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    camState.isDragging = false;
+                    camState.pinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && camState.isDragging) {
+                    const dx = e.touches[0].clientX - camState.prevMouse.x;
+                    const dy = e.touches[0].clientY - camState.prevMouse.y;
+                    camState.desiredTheta -= dx * 0.008;
+                    camState.desiredPhi = Math.max(0.25, Math.min(Math.PI / 2 - 0.05, camState.desiredPhi - dy * 0.008));
+                    camState.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    const dist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    camState.desiredRadius = Math.max(2.2, Math.min(9.5, camState.desiredRadius + (camState.pinchDist - dist) * 0.018));
+                    camState.pinchDist = dist;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', (e) => {
+                camState.isDragging = false;
+                if (e.changedTouches.length === 1) {
+                    const t = e.changedTouches[0];
+                    if (Math.hypot(t.clientX - downPos.x, t.clientY - downPos.y) < 10) {
+                        handle3DClick(t.clientX, t.clientY);
+                    }
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Top 3 Module Tabs
+            document.querySelectorAll('.mod-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchModule(btn.getAttribute('data-mod')));
+            });
+
+            // Module 1: Splice Type & Steps
+            document.querySelectorAll('.splice-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.spliceType = btn.getAttribute('data-splice');
+                    document.querySelectorAll('.splice-btn').forEach(b => {
+                        b.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold');
+                        b.classList.add('bg-slate-800', 'text-slate-200', 'font-medium');
+                    });
+                    btn.classList.remove('bg-slate-800', 'text-slate-200', 'font-medium');
+                    btn.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
+                    rebuildSpliceGeometry();
+                    syncSplicingHUD();
+                });
+            });
+
+            document.getElementById('btn-strip').addEventListener('click', () => {
+                state.spliceStage = 1;
+                rebuildSpliceGeometry();
+                syncSplicingHUD();
+            });
+            document.getElementById('btn-twist').addEventListener('click', () => {
+                state.spliceStage = 2;
+                rebuildSpliceGeometry();
+                syncSplicingHUD();
+            });
+            document.getElementById('btn-insulate').addEventListener('click', () => {
+                state.spliceStage = 3;
+                rebuildSpliceGeometry();
+                syncSplicingHUD();
+            });
+            document.getElementById('btn-reset-splice').addEventListener('click', () => {
+                state.spliceStage = 0;
+                rebuildSpliceGeometry();
+                syncSplicingHUD();
+            });
+
+            // Module 2: PHB Installation Buttons
+            document.getElementById('btn-phb-mcb').addEventListener('click', () => {
+                state.phbMcbOn = !state.phbMcbOn;
+                syncPHBHUD();
+            });
+            document.getElementById('btn-phb-switch').addEventListener('click', () => {
+                state.wallSwitchOn = !state.wallSwitchOn;
+                syncPHBHUD();
+            });
+            document.getElementById('btn-phb-ground').addEventListener('click', () => {
+                state.groundConnected = !state.groundConnected;
+                syncPHBHUD();
+            });
+            document.getElementById('btn-phb-testplug').addEventListener('click', () => {
+                syncPHBHUD();
+            });
+
+            // Module 3: PCB Soldering Steps
+            document.getElementById('btn-pcb-insert').addEventListener('click', () => {
+                state.pcbStage = 1;
+                state.pcbPowered = false;
+                syncPCBHUD();
+            });
+            document.getElementById('btn-pcb-solder').addEventListener('click', () => {
+                state.pcbStage = 2;
+                state.ironAnimTimer = 0.85;
+                syncPCBHUD();
+            });
+            document.getElementById('btn-pcb-trim').addEventListener('click', () => {
+                state.pcbStage = 3;
+                syncPCBHUD();
+            });
+            document.getElementById('btn-pcb-power').addEventListener('click', () => {
+                if (state.pcbStage < 2) state.pcbStage = 2;
+                state.pcbPowered = !state.pcbPowered;
+                syncPCBHUD();
+            });
+        }
+
+        /**
+         * Handles Direct 3D Clicking on PHB MCB, Wall Switch, Bulb, or Grounded Outlet
+         */
+        function handle3DClick(clientX, clientY) {
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(interactiveMeshes, false);
+            if (hits.length === 0) return;
+
+            const key = hits[0].object.userData.clickKey;
+            if (key === 'phb_mcb') {
+                state.phbMcbOn = !state.phbMcbOn;
+                syncPHBHUD();
+            } else if (key === 'phb_switch') {
+                state.wallSwitchOn = !state.wallSwitchOn;
+                syncPHBHUD();
+            } else if (key === 'phb_ground') {
+                state.groundConnected = !state.groundConnected;
+                syncPHBHUD();
+            }
+        }
+
+        /**
+         * Main Render & Tool Animation Loop
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+
+            // Animate Soldering Iron touching PCB pads during Stage 2
+            if (objs.solderingIron) {
+                if (state.ironAnimTimer > 0) {
+                    state.ironAnimTimer -= dt;
+                    objs.solderingIron.position.lerp(new THREE.Vector3(0.22, 0.34, 0.18), 0.18);
+                } else {
+                    objs.solderingIron.position.lerp(new THREE.Vector3(0.85, 0.65, 0.35), 0.12);
+                }
+            }
+
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init();
+            animate();
+        };
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Electricity Professions & Technopreneurship Simulator - Three.js</title>
+    <!-- Tailwind CSS for Clean Career & Business HUD -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js Library (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #090e1a;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+
+        input[type="range"] {
+            accent-color: #38bdf8;
+        }
+    </style>
+</head>
+
+<body class="relative w-screen h-screen overflow-hidden text-slate-100">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+    <!-- Top Header & Career/Business Path Filter -->
+    <header
+        class="absolute top-3 left-3 right-3 flex flex-col xl:flex-row justify-between items-start xl:items-center pointer-events-none gap-2.5 z-10">
+        <!-- Brand & Interactive Prompt -->
+        <div
+            class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-4 py-2.5 rounded-2xl shadow-2xl pointer-events-auto flex items-center gap-3">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+                    <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Electricity Professions &
+                        Technopreneurship Hub</h1>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">Click any 3D station to inspect & run task simulation •
+                    Drag to orbit • Scroll to zoom</p>
+            </div>
+        </div>
+
+        <!-- Pathway Overview & Camera Focus Controls -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <div
+                class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1.5 rounded-2xl shadow-xl flex items-center gap-1 flex-wrap">
+                <button data-zone="all"
+                    class="zone-btn bg-sky-500 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-xl transition">🌐
+                    Full Hub</button>
+                <button data-zone="utility"
+                    class="zone-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">⚡
+                    Certified Utility Careers</button>
+                <button data-zone="biz"
+                    class="zone-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">🚀
+                    Technopreneurship Zone</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Right-Side Career / Business Profile & Interactive Task Simulator Card -->
+    <aside id="profile-card"
+        class="absolute top-28 xl:top-24 right-3 left-3 sm:left-auto sm:w-88 max-w-sm bg-slate-900/92 backdrop-blur-md border border-sky-500/40 p-4 rounded-2xl shadow-2xl pointer-events-auto z-10 transition-all">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span id="prof-badge"
+                class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300">Certified
+                Profession</span>
+            <span id="prof-cert" class="mono text-[10px] text-amber-300 font-bold">SKTTK / BNSP Level 2–4</span>
+        </div>
+
+        <h2 id="prof-title" class="text-base font-bold text-white">Substation Operator (Operator Gardu Induk)</h2>
+        <p id="prof-desc" class="text-xs text-slate-300 mt-1 leading-relaxed">
+            Monitors high-voltage transformers (150kV/20kV), executes switching maneuvers via SCADA/HMI panels, and
+            maintains grid voltage stability across regional networks.
+        </p>
+
+        <!-- Key Skills & Competency Pills -->
+        <div id="prof-skills" class="flex flex-wrap gap-1.5 mt-2.5">
+            <span class="text-[10px] bg-slate-800 border border-slate-700 text-slate-200 px-2 py-0.5 rounded-md">SCADA
+                Switching</span>
+            <span
+                class="text-[10px] bg-slate-800 border border-slate-700 text-slate-200 px-2 py-0.5 rounded-md">Transformer
+                Telemetry</span>
+            <span class="text-[10px] bg-slate-800 border border-slate-700 text-slate-200 px-2 py-0.5 rounded-md">K3
+                High-Voltage</span>
+        </div>
+
+        <!-- Interactive Station Mini-Simulation Control -->
+        <div class="mt-3 pt-3 border-t border-slate-800 flex flex-col gap-2">
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="text-slate-400">Station Status:</span>
+                <span id="prof-status" class="mono font-bold text-emerald-400">NOMINAL • 150kV ONLINE</span>
+            </div>
+
+            <!-- Optional Scale Slider for Entrepreneurship Stations -->
+            <div id="biz-scale-wrap"
+                class="hidden flex items-center justify-between gap-2 bg-slate-950/80 px-2.5 py-1.5 rounded-xl border border-slate-800">
+                <span class="text-[11px] text-slate-300">Project Scale:</span>
+                <input id="biz-slider" type="range" min="1" max="5" step="1" value="3" class="w-24 cursor-pointer">
+                <span id="biz-scale-val" class="mono text-xs font-bold text-emerald-400">3 Units</span>
+            </div>
+
+            <button id="btn-run-sim"
+                class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs py-2 px-3 rounded-xl shadow-lg transition active:scale-95 flex items-center justify-center gap-1.5">
+                <span>⚡</span>
+                <span id="btn-sim-label">Execute Substation Tap-Changer Test</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Bottom 6-Station Selector Deck (3 Utility Careers + 3 Technopreneurship Businesses) -->
+    <footer class="absolute bottom-3 left-3 right-3 flex flex-col items-center pointer-events-none z-10">
+        <div
+            class="bg-slate-900/92 backdrop-blur-md border border-slate-700/80 p-3 rounded-2xl shadow-2xl pointer-events-auto w-full max-w-5xl flex flex-col gap-2">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <!-- Group 1: Nationally Certified Electricity Professions -->
+                <div class="bg-slate-950/60 border border-slate-800/90 p-2 rounded-xl">
+                    <div
+                        class="text-[10px] font-bold uppercase tracking-wider text-sky-400 mb-1.5 px-1 flex items-center justify-between">
+                        <span>Nationally Certified Professions (SKTTK)</span>
+                        <span class="text-slate-500">Utility & Grid</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button data-station="substation"
+                            class="station-btn bg-sky-500/25 border border-sky-400 text-white p-2 rounded-lg text-left transition active:scale-95">
+                            <div class="text-xs font-bold truncate">🏢 Substation</div>
+                            <div class="text-[10px] text-sky-300 truncate">GI Operator</div>
+                        </button>
+                        <button data-station="distribution"
+                            class="station-btn bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-200 p-2 rounded-lg text-left transition active:scale-95">
+                            <div class="text-xs font-bold truncate">🔌 Distribution</div>
+                            <div class="text-[10px] text-slate-400 truncate">20kV / JTR Tech</div>
+                        </button>
+                        <button data-station="pdkb"
+                            class="station-btn bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-200 p-2 rounded-lg text-left transition active:scale-95">
+                            <div class="text-xs font-bold truncate">⚡ Live-Line</div>
+                            <div class="text-[10px] text-amber-400 truncate">PDKB Specialist</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Group 2: Electrical Technopreneurship & Business Opportunities -->
+                <div class="bg-slate-950/60 border border-slate-800/90 p-2 rounded-xl">
+                    <div
+                        class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5 px-1 flex items-center justify-between">
+                        <span>Technopreneurship & Service Ventures</span>
+                        <span class="text-slate-500">SME / Startup</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button data-station="lighting"
+                            class="station-btn bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-200 p-2 rounded-lg text-left transition active:scale-95">
+                            <div class="text-xs font-bold truncate">💡 Lighting</div>
+                            <div class="text-[10px] text-slate-400 truncate">Smart Building</div>
+                        </button>
+                        <button data-station="hvac"
+                            class="station-btn bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-200 p-2 rounded-lg text-left transition active:scale-95">
+                            <div class="text-xs font-bold truncate">❄️ HVAC / AC</div>
+                            <div class="text-[10px] text-slate-400 truncate">Maintenance Biz</div>
+                        </button>
+                        <button data-station="solar"
+                            class="station-btn bg-slate-800/90 hover:bg-slate-800 border border-slate-700 text-slate-200 p-2 rounded-lg text-left transition active:scale-95">
+                            <div class="text-xs font-bold truncate">☀️ PLTS Atap</div>
+                            <div class="text-[10px] text-slate-400 truncate">Rooftop Solar</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Global Three.js & Career/Technopreneurship Simulation State
+         */
+        let scene, camera, renderer, clock;
+        let raycaster, mouse;
+        let clickableMeshes = [];
+
+        const simState = {
+            activeStation: 'substation',
+            projectScale: 3, // 1 to 5 units for business stations
+            // Interactive toggles for each station's live demonstration
+            substationTapBoost: false,
+            distFeederClosed: true,
+            pdkbBoomExtended: false,
+            lightingSceneMode: 0, // 0: Warm Office, 1: Daylight Eco, 2: RGB Architectural
+            hvacServiceRunning: true,
+            solarExportActive: true
+        };
+
+        // References to 3D Animated Objects & Materials
+        const world = {
+            selectionRing: null,
+            // Station 1: Substation
+            subIndicatorMat: null,
+            // Station 2: Distribution
+            distBreakerArm: null,
+            distHouseLightMats: [],
+            // Station 3: Live-Line PDKB
+            pdkbBoomPivot: null,
+            pdkbArcLight: null,
+            // Station 4: Building Lighting Installation
+            buildingRoomLightMats: [],
+            buildingSpotLight: null,
+            // Station 5: HVAC / AC Maintenance
+            acFanBlades: [],
+            acColdAirParticles: [],
+            // Station 6: Rooftop PLTS Solar
+            solarPanelMats: [],
+            solarFlowOrbs: [],
+            solarCurve: null
+        };
+
+        // Detailed Educational Metadata & Camera Focus Coordinates for all 6 Stations
+        const STATIONS = {
+            substation: {
+                category: 'Certified Profession',
+                badgeTone: 'sky',
+                cert: 'SKTTK Level 3–4 • K3 High-Voltage',
+                title: 'Substation Operator (Operator Gardu Induk)',
+                desc: 'Manages 150kV/20kV power transformers, circuit breakers, and SCADA/HMI control panels to ensure safe, uninterrupted regional electricity transmission.',
+                skills: ['SCADA HMI Control', 'Transformer Tap-Changer', 'Switching SOP & LOTO'],
+                btnLabel: '⚡ Toggle 150kV Transformer Tap-Changer',
+                isBusiness: false,
+                pos: new THREE.Vector3(-4.2, 0.06, -1.8),
+                cam: { theta: -0.35, phi: 1.15, radius: 5.2, target: new THREE.Vector3(-4.2, 1.1, -1.8) }
+            },
+            distribution: {
+                category: 'Certified Profession',
+                badgeTone: 'sky',
+                cert: 'SKTTK Level 2–3 • Distribution Grid',
+                title: 'Distribution Technician (Teknisi Jaringan Distribusi)',
+                desc: 'Installs, inspects, and repairs 20kV Medium-Voltage (JTM) and Low-Voltage (JTR) feeders, pole-mounted transformers, and customer kWh meters.',
+                skills: ['20kV Feeder Maintenance', 'Pole Transformer Testing', 'Fault Isolation'],
+                btnLabel: '🔌 Operate Pole-Mounted Recloser Switch',
+                isBusiness: false,
+                pos: new THREE.Vector3(0, 0.06, -1.8),
+                cam: { theta: 0.12, phi: 1.15, radius: 5.2, target: new THREE.Vector3(0, 1.25, -1.8) }
+            },
+            pdkb: {
+                category: 'Elite Certified Specialist',
+                badgeTone: 'amber',
+                cert: 'SKTTK PDKB • Live-Line Certified',
+                title: 'Live-Line Maintenance Technician (Teknisi PDKB)',
+                desc: 'Performs high-precision insulator replacement and conductor repairs on energized 20kV–150kV lines WITHOUT cutting power to customers, using insulated bucket trucks and hot-sticks.',
+                skills: ['Insulated Bucket Boom', '20kV Hot-Stick Technique', 'Zero-Outage Maintenance'],
+                btnLabel: '🏗️ Extend Insulated PDKB Bucket Boom',
+                isBusiness: false,
+                pos: new THREE.Vector3(4.2, 0.06, -1.8),
+                cam: { theta: 0.45, phi: 1.12, radius: 5.4, target: new THREE.Vector3(4.2, 1.35, -1.8) }
+            },
+            lighting: {
+                category: 'Technopreneurship',
+                badgeTone: 'emerald',
+                cert: 'NIB / SBUJK • PUIL Installation',
+                title: 'Building Lighting Installation Contractor',
+                desc: 'Designs and installs energy-efficient LED systems, smart occupancy sensors, and architectural facade lighting for offices, cafes, and commercial buildings.',
+                skills: ['Lux & Dialux Planning', 'Smart Dimming / IoT', 'Panel & Wiring PUIL'],
+                btnLabel: '💡 Cycle Smart Architectural Lighting Mode',
+                isBusiness: true,
+                unitName: 'Floors',
+                revPerUnit: 18, // Million IDR / project scale
+                pos: new THREE.Vector3(-4.2, 0.06, 2.1),
+                cam: { theta: -0.32, phi: 1.15, radius: 5.2, target: new THREE.Vector3(-4.2, 1.2, 2.1) }
+            },
+            hvac: {
+                category: 'Technopreneurship',
+                badgeTone: 'emerald',
+                cert: 'BNSP Refrigeration & AC • SME',
+                title: 'Air Conditioning (HVAC) Maintenance Service',
+                desc: 'Provides recurring preventive maintenance, refrigerant pressure diagnostics, inverter PCB repair, and energy-efficiency tuning for residential & commercial AC fleets.',
+                skills: ['Inverter Compressor Diag', 'Refrigerant & Manifold', 'Recurring B2B Contracts'],
+                btnLabel: '❄️ Test AC Compressor & Airflow Cycle',
+                isBusiness: true,
+                unitName: 'AC Units',
+                revPerUnit: 4.5,
+                pos: new THREE.Vector3(0, 0.06, 2.1),
+                cam: { theta: 0.08, phi: 1.18, radius: 5.0, target: new THREE.Vector3(0, 1.0, 2.1) }
+            },
+            solar: {
+                category: 'Green Technopreneurship',
+                badgeTone: 'emerald',
+                cert: 'SBU PLTS • Clean Energy EPC',
+                title: 'Independent Rooftop Solar (PLTS Atap) Provider',
+                desc: 'Delivers turnkey on-grid and hybrid rooftop PV installations—sizing solar arrays, hybrid inverters, and net-metering to slash client electricity bills.',
+                skills: ['PV Array & Inverter Sizing', 'DC/AC Surge Protection', 'ROI & Net-Metering Audit'],
+                btnLabel: '☀️ Toggle Rooftop PLTS Grid Export',
+                isBusiness: true,
+                unitName: 'kWp',
+                revPerUnit: 14,
+                pos: new THREE.Vector3(4.2, 0.06, 2.1),
+                cam: { theta: 0.42, phi: 1.15, radius: 5.2, target: new THREE.Vector3(4.2, 1.1, 2.1) }
+            }
+        };
+
+        // Smooth Orbit Camera Controller State
+        const camState = {
+            theta: 0.32,
+            phi: 1.04,
+            radius: 13.5,
+            target: new THREE.Vector3(0, 0.9, 0.2),
+            desiredTheta: 0.32,
+            desiredPhi: 1.04,
+            desiredRadius: 13.5,
+            desiredTarget: new THREE.Vector3(0, 0.9, 0.2),
+            isDragging: false,
+            prevMouse: { x: 0, y: 0 },
+            pinchDist: 0
+        };
+
+        /**
+         * Helper: Creates a shadow-casting box mesh with optional station click key
+         */
+        function makeBox(w, h, d, material, stationKey = null) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            if (stationKey) {
+                mesh.userData.stationKey = stationKey;
+                clickableMeshes.push(mesh);
+            }
+            return mesh;
+        }
+
+        /**
+         * Helper: Generates crisp 3D signage textures for each career/business booth
+         */
+        function makeStationSign(title, subtitle, bg = '#0f172a', accent = '#38bdf8') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 160;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 512, 160);
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 8;
+            ctx.strokeRect(6, 6, 500, 148);
+
+            ctx.fillStyle = accent;
+            ctx.font = '800 38px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(title, 256, 58);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '600 24px JetBrains Mono, monospace';
+            ctx.fillText(subtitle, 256, 112);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        /**
+         * Initialize Three.js Scene, Lighting, and 6-Zone Career & Entrepreneurship Campus
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090e1a);
+            scene.fog = new THREE.FogExp2(0x090e1a, 0.02);
+
+            camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 120);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            setupLights();
+            buildCampusFloor();
+
+            // Row 1 (Back): Certified Utility Professions
+            buildSubstationStation();
+            buildDistributionStation();
+            buildPDKBStation();
+
+            // Row 2 (Front): Electrical Technopreneurship Businesses
+            buildLightingBusinessStation();
+            buildHVACBusinessStation();
+            buildSolarBusinessStation();
+
+            clock = new THREE.Clock();
+            setupEvents();
+            selectStation('substation', false);
+        }
+
+        /**
+         * Configures Scene Lighting
+         */
+        function setupLights() {
+            const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.8);
+            scene.add(hemi);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+            dirLight.position.set(6, 12, 8);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 32;
+            const d = 8.5;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+        }
+
+        /**
+         * Builds the Two-Zone Training & Entrepreneurship Campus Floor + Selection Highlight Ring
+         */
+        function buildCampusFloor() {
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(70, 70),
+                new THREE.MeshStandardMaterial({ color: 0x090e1a, roughness: 0.9 })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.2;
+            scene.add(ground);
+
+            // Main Exhibition Platform
+            const baseSlab = makeBox(12.8, 0.25, 8.6, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }));
+            baseSlab.position.set(0, -0.125, 0.15);
+            scene.add(baseSlab);
+
+            // Back Zone Strip: Utility & Grid Careers (Sky Blue Accent)
+            const utilityZone = makeBox(12.4, 0.04, 3.8, new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.75 }));
+            utilityZone.position.set(0, 0.02, -1.85);
+            scene.add(utilityZone);
+
+            // Front Zone Strip: Technopreneurship & Business District (Emerald Accent)
+            const bizZone = makeBox(12.4, 0.04, 3.8, new THREE.MeshStandardMaterial({ color: 0x132226, roughness: 0.75 }));
+            bizZone.position.set(0, 0.02, 2.15);
+            scene.add(bizZone);
+
+            // Center Pedestrian Walkway Divider
+            const walkway = makeBox(12.4, 0.045, 0.35, new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 }));
+            walkway.position.set(0, 0.022, 0.15);
+            scene.add(walkway);
+
+            // Glowing Active Station Ring Indicator
+            world.selectionRing = new THREE.Mesh(
+                new THREE.RingGeometry(1.55, 1.72, 48),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+            );
+            world.selectionRing.rotation.x = -Math.PI / 2;
+            world.selectionRing.position.set(-4.2, 0.055, -1.8);
+            scene.add(world.selectionRing);
+        }
+
+        /**
+         * Helper: Creates a Technician / Entrepreneur Character with Custom Helmet & Vest Color
+         */
+        function createWorkerFigure(helmetHex, vestHex, shirtHex = 0x1e3a8a) {
+            const grp = new THREE.Group();
+            const skin = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+            const pants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+            const shirt = new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.7 });
+            const vest = new THREE.MeshStandardMaterial({ color: vestHex, roughness: 0.5 });
+            const helmet = new THREE.MeshStandardMaterial({ color: helmetHex, roughness: 0.3 });
+
+            [-0.08, 0.08].forEach(lx => {
+                const leg = makeBox(0.12, 0.58, 0.13, pants);
+                leg.position.set(lx, 0.29, 0);
+                grp.add(leg);
+            });
+
+            const torso = makeBox(0.34, 0.46, 0.20, shirt);
+            torso.position.y = 0.81;
+            grp.add(torso);
+
+            const safetyVest = makeBox(0.36, 0.38, 0.22, vest);
+            safetyVest.position.y = 0.82;
+            grp.add(safetyVest);
+
+            const head = makeBox(0.24, 0.24, 0.24, skin);
+            head.position.y = 1.18;
+            grp.add(head);
+
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), helmet);
+            cap.position.y = 1.28;
+            grp.add(cap);
+
+            return grp;
+        }
+
+        /**
+         * STATION 1: Substation Operator (150kV/20kV Power Transformer + SCADA Control Desk)
+         */
+        function buildSubstationStation() {
+            const g = new THREE.Group();
+            g.position.set(-4.2, 0.04, -1.8);
+            scene.add(g);
+
+            // Pad & Sign
+            const pad = makeBox(3.2, 0.04, 3.1, new THREE.MeshStandardMaterial({ color: 0x1e293b }), 'substation');
+            g.add(pad);
+
+            const sign = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.1, 0.55),
+                new THREE.MeshBasicMaterial({ map: makeStationSign('1. SUBSTATION OP', '150kV / 20kV SCADA', '#0f172a', '#38bdf8') })
+            );
+            sign.position.set(0, 0.32, 1.56);
+            g.add(sign);
+
+            // High-Voltage Power Transformer Tank
+            const xfmrMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.5 });
+            const tank = makeBox(1.15, 1.1, 0.85, xfmrMat, 'substation');
+            tank.position.set(-0.55, 0.57, -0.45);
+            g.add(tank);
+
+            // Cooling Radiator Fins & Ceramic HV Bushings
+            const insulatorMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.3 });
+            [-0.85, -0.55, -0.25].forEach(bx => {
+                const bush = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.55, 12), insulatorMat);
+                bush.position.set(bx, 1.38, -0.45);
+                bush.castShadow = true;
+                g.add(bush);
+            });
+
+            // SCADA Control Console Desk
+            const desk = makeBox(1.05, 0.78, 0.55, new THREE.MeshStandardMaterial({ color: 0x334155 }), 'substation');
+            desk.position.set(0.75, 0.41, 0.25);
+            g.add(desk);
+
+            world.subIndicatorMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                emissive: 0x0ea5e9,
+                emissiveIntensity: 1.2
+            });
+            const monitor = makeBox(0.85, 0.42, 0.06, world.subIndicatorMat, 'substation');
+            monitor.position.set(0.75, 1.02, 0.15);
+            monitor.rotation.x = -0.2;
+            g.add(monitor);
+
+            // Substation Operator Character
+            const op = createWorkerFigure(0xfacc15, 0x0284c7);
+            op.position.set(0.75, 0.02, 0.82);
+            op.rotation.y = Math.PI;
+            g.add(op);
+        }
+
+        /**
+         * STATION 2: Distribution Technician (20kV Concrete Pole, Pole Transformer & Feeder Switch)
+         */
+        function buildDistributionStation() {
+            const g = new THREE.Group();
+            g.position.set(0, 0.04, -1.8);
+            scene.add(g);
+
+            const pad = makeBox(3.2, 0.04, 3.1, new THREE.MeshStandardMaterial({ color: 0x1e293b }), 'distribution');
+            g.add(pad);
+
+            const sign = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.1, 0.55),
+                new THREE.MeshBasicMaterial({ map: makeStationSign('2. DISTRIBUTION TECH', '20kV JTM / JTR GRID', '#0f172a', '#38bdf8') })
+            );
+            sign.position.set(0, 0.32, 1.56);
+            g.add(sign);
+
+            // Concrete Distribution Pole
+            const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.55, 14), concreteMat);
+            pole.position.set(-0.65, 1.29, -0.35);
+            pole.castShadow = true;
+            pole.userData.stationKey = 'distribution';
+            clickableMeshes.push(pole);
+            g.add(pole);
+
+            // Cross-Arm & Pole-Mounted Distribution Transformer
+            const arm = makeBox(1.15, 0.06, 0.06, concreteMat, 'distribution');
+            arm.position.set(-0.65, 2.35, -0.35);
+            g.add(arm);
+
+            const poleXfmr = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.24, 0.24, 0.58, 16),
+                new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 })
+            );
+            poleXfmr.position.set(-0.65, 1.65, -0.05);
+            poleXfmr.castShadow = true;
+            poleXfmr.userData.stationKey = 'distribution';
+            clickableMeshes.push(poleXfmr);
+            g.add(poleXfmr);
+
+            // Feeder Recloser Lever on Pole
+            world.distBreakerArm = makeBox(0.06, 0.32, 0.06, new THREE.MeshStandardMaterial({ color: 0xfacc15 }), 'distribution');
+            world.distBreakerArm.position.set(-0.45, 1.15, -0.35);
+            g.add(world.distBreakerArm);
+
+            // Customer Miniature House receiving Power
+            const house = makeBox(0.85, 0.72, 0.85, new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }), 'distribution');
+            house.position.set(0.75, 0.38, -0.15);
+            g.add(house);
+
+            const winMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 1.2 });
+            world.distHouseLightMats.push(winMat);
+            const win = makeBox(0.36, 0.32, 0.05, winMat, 'distribution');
+            win.position.set(0.75, 0.42, 0.29);
+            g.add(win);
+
+            // Distribution Technician Inspecting Meter
+            const tech = createWorkerFigure(0xffffff, 0xf97316);
+            tech.position.set(0.25, 0.02, 0.55);
+            tech.rotation.y = 0.6;
+            g.add(tech);
+        }
+
+        /**
+         * STATION 3: Live-Line Maintenance (PDKB) Technician (Insulated Bucket Truck & Energized 20kV Line)
+         */
+        function buildPDKBStation() {
+            const g = new THREE.Group();
+            g.position.set(4.2, 0.04, -1.8);
+            scene.add(g);
+
+            const pad = makeBox(3.2, 0.04, 3.1, new THREE.MeshStandardMaterial({ color: 0x1e293b }), 'pdkb');
+            g.add(pad);
+
+            const sign = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.1, 0.55),
+                new THREE.MeshBasicMaterial({ map: makeStationSign('3. LIVE-LINE (PDKB)', 'ENERGIZED WORK 20kV', '#0f172a', '#fbbf24') })
+            );
+            sign.position.set(0, 0.32, 1.56);
+            g.add(sign);
+
+            // High-Voltage Portal Tower with Live Conductors
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });
+            const tower = makeBox(0.22, 2.55, 0.22, steelMat, 'pdkb');
+            tower.position.set(0.85, 1.29, -0.45);
+            g.add(tower);
+
+            const cross = makeBox(1.1, 0.08, 0.08, steelMat, 'pdkb');
+            cross.position.set(0.55, 2.38, -0.45);
+            g.add(cross);
+
+            // Live Orange-Covered Conductors
+            const wireMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.4 });
+            const wire = makeBox(0.04, 0.04, 1.8, wireMat, 'pdkb');
+            wire.position.set(0.15, 2.38, -0.15);
+            g.add(wire);
+
+            // Insulated PDKB Bucket Truck
+            const truckBody = makeBox(0.95, 0.52, 1.55, new THREE.MeshStandardMaterial({ color: 0xf59e0b }), 'pdkb');
+            truckBody.position.set(-0.65, 0.36, 0.25);
+            g.add(truckBody);
+
+            const cab = makeBox(0.92, 0.46, 0.55, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 'pdkb');
+            cab.position.set(-0.65, 0.72, 0.68);
+            g.add(cab);
+
+            // Articulated Insulated Fiberglass Boom + Aerial Bucket
+            world.pdkbBoomPivot = new THREE.Group();
+            world.pdkbBoomPivot.position.set(-0.65, 0.65, -0.15);
+            world.pdkbBoomPivot.rotation.z = -0.35;
+            g.add(world.pdkbBoomPivot);
+
+            const boomArm = makeBox(0.12, 1.45, 0.12, new THREE.MeshStandardMaterial({ color: 0xffffff }), 'pdkb');
+            boomArm.position.y = 0.72;
+            world.pdkbBoomPivot.add(boomArm);
+
+            const bucket = makeBox(0.42, 0.38, 0.42, new THREE.MeshStandardMaterial({ color: 0xfacc15 }), 'pdkb');
+            bucket.position.set(0, 1.48, 0);
+            world.pdkbBoomPivot.add(bucket);
+
+            // PDKB Specialist inside Bucket
+            const pdkbWorker = createWorkerFigure(0xf97316, 0xfacc15, 0x0f172a);
+            pdkbWorker.scale.setScalar(0.75);
+            pdkbWorker.position.set(0, 1.32, 0);
+            world.pdkbBoomPivot.add(pdkbWorker);
+        }
+
+        /**
+         * STATION 4: Building Lighting Installation Contractor (Multi-Story Commercial Building)
+         */
+        function buildLightingBusinessStation() {
+            const g = new THREE.Group();
+            g.position.set(-4.2, 0.04, 2.1);
+            scene.add(g);
+
+            const pad = makeBox(3.2, 0.04, 3.1, new THREE.MeshStandardMaterial({ color: 0x1e293b }), 'lighting');
+            g.add(pad);
+
+            const sign = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.1, 0.55),
+                new THREE.MeshBasicMaterial({ map: makeStationSign('4. LIGHTING BIZ', 'SMART BUILDING LED', '#0f172a', '#10b981') })
+            );
+            sign.position.set(0, 0.32, 1.56);
+            g.add(sign);
+
+            // Commercial Office / Cafe Building Cutaway
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+            const bldg = makeBox(1.45, 1.75, 1.15, wallMat, 'lighting');
+            bldg.position.set(-0.35, 0.89, -0.25);
+            g.add(bldg);
+
+            // 3 Illuminated Floors / LED Strips
+            for (let floor = 0; floor < 3; floor++) {
+                const ledMat = new THREE.MeshStandardMaterial({
+                    color: 0xfef3c7,
+                    emissive: 0xfbbf24,
+                    emissiveIntensity: 1.3
+                });
+                world.buildingRoomLightMats.push(ledMat);
+
+                const winStrip = makeBox(1.22, 0.32, 0.06, ledMat, 'lighting');
+                winStrip.position.set(-0.35, 0.42 + floor * 0.52, 0.34);
+                g.add(winStrip);
+            }
+
+            // Lighting Entrepreneur with Blueprint Stand
+            const bizOwner = createWorkerFigure(0x38bdf8, 0x10b981, 0xf8fafc);
+            bizOwner.position.set(0.78, 0.02, 0.45);
+            bizOwner.rotation.y = -0.5;
+            g.add(bizOwner);
+        }
+
+        /**
+         * STATION 5: Air Conditioning (HVAC) Maintenance Service Business
+         */
+        function buildHVACBusinessStation() {
+            const g = new THREE.Group();
+            g.position.set(0, 0.04, 2.1);
+            scene.add(g);
+
+            const pad = makeBox(3.2, 0.04, 3.1, new THREE.MeshStandardMaterial({ color: 0x1e293b }), 'hvac');
+            g.add(pad);
+
+            const sign = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.1, 0.55),
+                new THREE.MeshBasicMaterial({ map: makeStationSign('5. HVAC / AC SERVICE', 'MAINTENANCE & REPAIR', '#0f172a', '#10b981') })
+            );
+            sign.position.set(0, 0.32, 1.56);
+            g.add(sign);
+
+            // Commercial Wall & Dual Outdoor AC Condenser Units
+            const wall = makeBox(1.65, 1.35, 0.25, new THREE.MeshStandardMaterial({ color: 0x475569 }), 'hvac');
+            wall.position.set(-0.35, 0.69, -0.55);
+            g.add(wall);
+
+            const unitMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
+            const grilleMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+
+            [-0.72, 0.02].forEach(ux => {
+                const condenser = makeBox(0.62, 0.52, 0.34, unitMat, 'hvac');
+                condenser.position.set(ux, 0.55, -0.22);
+                g.add(condenser);
+
+                const fanHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 18), grilleMat);
+                fanHousing.rotation.x = Math.PI / 2;
+                fanHousing.position.set(ux - 0.08, 0.55, -0.04);
+                g.add(fanHousing);
+
+                // Spinning Condenser Fan
+                const fan = makeBox(0.30, 0.04, 0.02, new THREE.MeshStandardMaterial({ color: 0x38bdf8 }), 'hvac');
+                fan.position.set(ux - 0.08, 0.55, -0.02);
+                g.add(fan);
+                world.acFanBlades.push(fan);
+            });
+
+            // Cold Airflow Particles
+            const airMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.6 });
+            for (let i = 0; i < 6; i++) {
+                const p = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), airMat);
+                p.position.set(-0.8 + (i % 2) * 0.74, 0.55, 0.15 + i * 0.14);
+                p.userData = { offset: i * 0.6, baseX: p.position.x };
+                g.add(p);
+                world.acColdAirParticles.push(p);
+            }
+
+            // HVAC Service Technician with Manifold Gauge
+            const hvacTech = createWorkerFigure(0x10b981, 0x0ea5e9, 0x1e293b);
+            hvacTech.position.set(0.75, 0.02, 0.45);
+            hvacTech.rotation.y = -0.7;
+            g.add(hvacTech);
+        }
+
+        /**
+         * STATION 6: Independent Rooftop Solar Power System (PLTS Atap) Provider
+         */
+        function buildSolarBusinessStation() {
+            const g = new THREE.Group();
+            g.position.set(4.2, 0.04, 2.1);
+            scene.add(g);
+
+            const pad = makeBox(3.2, 0.04, 3.1, new THREE.MeshStandardMaterial({ color: 0x1e293b }), 'solar');
+            g.add(pad);
+
+            const sign = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.1, 0.55),
+                new THREE.MeshBasicMaterial({ map: makeStationSign('6. PLTS ATAP BIZ', 'ROOFTOP SOLAR EPC', '#0f172a', '#10b981') })
+            );
+            sign.position.set(0, 0.32, 1.56);
+            g.add(sign);
+
+            // Modern Client House with Slanted Rooftop PV Array
+            const houseBody = makeBox(1.45, 0.95, 1.25, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 'solar');
+            houseBody.position.set(-0.35, 0.49, -0.25);
+            g.add(houseBody);
+
+            const roofPivot = new THREE.Group();
+            roofPivot.position.set(-0.35, 1.05, -0.25);
+            roofPivot.rotation.x = 0.32;
+            g.add(roofPivot);
+
+            const roofBase = makeBox(1.58, 0.1, 1.38, new THREE.MeshStandardMaterial({ color: 0x334155 }), 'solar');
+            roofPivot.add(roofBase);
+
+            // 4 High-Efficiency Monocrystalline Rooftop Solar Panels
+            const pvMat = new THREE.MeshStandardMaterial({
+                color: 0x1d4ed8,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.75,
+                roughness: 0.2,
+                metalness: 0.6
+            });
+            world.solarPanelMats.push(pvMat);
+
+            [[-0.36, -0.28], [0.36, -0.28], [-0.36, 0.28], [0.36, 0.28]].forEach(([px, pz]) => {
+                const pv = makeBox(0.64, 0.04, 0.48, pvMat, 'solar');
+                pv.position.set(px, 0.07, pz);
+                roofPivot.add(pv);
+            });
+
+            // Hybrid Solar Inverter Box on Side Wall
+            const inverter = makeBox(0.14, 0.34, 0.26, new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.5 }), 'solar');
+            inverter.position.set(0.42, 0.58, -0.25);
+            g.add(inverter);
+
+            // Animated Solar Energy Orbs flowing from Rooftop PV -> Inverter -> Client Home
+            world.solarCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(3.85, 1.15, 1.85),
+                new THREE.Vector3(4.65, 0.65, 1.85),
+                new THREE.Vector3(3.95, 0.45, 2.35)
+            ]);
+            const orbGeo = new THREE.SphereGeometry(0.055, 8, 8);
+            const orbMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+            for (let i = 0; i < 4; i++) {
+                const orb = new THREE.Mesh(orbGeo, orbMat);
+                scene.add(orb);
+                world.solarFlowOrbs.push({ mesh: orb, offset: i / 4 });
+            }
+
+            // PLTS Solar Entrepreneur / Engineer
+            const solarFounder = createWorkerFigure(0xfacc15, 0x10b981, 0x0f172a);
+            solarFounder.position.set(0.82, 0.02, 0.48);
+            solarFounder.rotation.y = -0.6;
+            g.add(solarFounder);
+        }
+
+        /**
+         * Selects one of the 6 Career or Business Stations, moves camera smoothly & updates HUD
+         */
+        function selectStation(key, moveCam = true) {
+            const data = STATIONS[key];
+            if (!data) return;
+            simState.activeStation = key;
+
+            // Move 3D Glowing Selection Ring under active station
+            if (world.selectionRing) {
+                world.selectionRing.position.copy(data.pos);
+                world.selectionRing.material.color.setHex(data.isBusiness ? 0x10b981 : 0x38bdf8);
+            }
+
+            // Smooth Camera Focus
+            if (moveCam) {
+                camState.desiredTheta = data.cam.theta;
+                camState.desiredPhi = data.cam.phi;
+                camState.desiredRadius = data.cam.radius;
+                camState.desiredTarget.copy(data.cam.target);
+            }
+
+            // Update Right-Side Profile Card
+            const badge = document.getElementById('prof-badge');
+            badge.textContent = data.category;
+            badge.className = `text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-${data.badgeTone}-500/20 text-${data.badgeTone}-300`;
+
+            document.getElementById('prof-cert').textContent = data.cert;
+            document.getElementById('prof-title').textContent = data.title;
+            document.getElementById('prof-desc').textContent = data.desc;
+            document.getElementById('btn-sim-label').textContent = data.btnLabel;
+
+            const skillsWrap = document.getElementById('prof-skills');
+            skillsWrap.innerHTML = data.skills.map(s =>
+                `<span class="text-[10px] bg-slate-800 border border-slate-700 text-slate-200 px-2 py-0.5 rounded-md">${s}</span>`
+            ).join('');
+
+            // Show or hide Technopreneurship Project Scale Slider
+            const bizWrap = document.getElementById('biz-scale-wrap');
+            if (data.isBusiness) {
+                bizWrap.classList.remove('hidden');
+            } else {
+                bizWrap.classList.add('hidden');
+            }
+
+            // Highlight active bottom station card button
+            document.querySelectorAll('.station-btn').forEach(btn => {
+                const isMatch = btn.getAttribute('data-station') === key;
+                btn.classList.remove('bg-sky-500/25', 'border-sky-400', 'bg-emerald-500/25', 'border-emerald-400', 'bg-slate-800/90', 'border-slate-700');
+                if (isMatch) {
+                    btn.classList.add(data.isBusiness ? 'bg-emerald-500/25' : 'bg-sky-500/25', data.isBusiness ? 'border-emerald-400' : 'border-sky-400');
+                } else {
+                    btn.classList.add('bg-slate-800/90', 'border-slate-700');
+                }
+            });
+
+            updateStationLiveStatus();
+        }
+
+        /**
+         * Updates Live Station Telemetry / Business Revenue Status Text & 3D State
+         */
+        function updateStationLiveStatus() {
+            const key = simState.activeStation;
+            const data = STATIONS[key];
+            const statusEl = document.getElementById('prof-status');
+
+            if (key === 'substation') {
+                const volt = simState.substationTapBoost ? '152.4 kV (TAP +2)' : '150.0 kV (NOMINAL)';
+                statusEl.textContent = `ONLINE • ${volt}`;
+                statusEl.className = 'mono font-bold text-sky-400';
+                if (world.subIndicatorMat) {
+                    world.subIndicatorMat.color.setHex(simState.substationTapBoost ? 0x34d399 : 0x38bdf8);
+                }
+            } else if (key === 'distribution') {
+                statusEl.textContent = simState.distFeederClosed ? 'FEEDER CLOSED • 220V OK' : 'FEEDER OPEN • ISOLATED';
+                statusEl.className = `mono font-bold ${simState.distFeederClosed ? 'text-emerald-400' : 'text-amber-400'}`;
+                if (world.distBreakerArm) {
+                    world.distBreakerArm.rotation.z = simState.distFeederClosed ? 0 : 0.65;
+                }
+                world.distHouseLightMats.forEach(m => {
+                    m.emissiveIntensity = simState.distFeederClosed ? 1.2 : 0.05;
+                });
+            } else if (key === 'pdkb') {
+                statusEl.textContent = simState.pdkbBoomExtended ? 'BOOM AT 20kV LINE • INSULATED' : 'BUCKET STOWED • STANDBY';
+                statusEl.className = `mono font-bold ${simState.pdkbBoomExtended ? 'text-amber-400' : 'text-sky-400'}`;
+            } else if (data.isBusiness) {
+                const scale = simState.projectScale;
+                const estRev = (scale * data.revPerUnit).toFixed(1);
+                document.getElementById('biz-scale-val').textContent = `${scale} ${data.unitName}`;
+
+                if (key === 'lighting') {
+                    const modes = [
+                        { name: 'WARM 3000K', hex: 0xfbbf24 },
+                        { name: 'ECO DAYLIGHT 5000K', hex: 0xe0f2fe },
+                        { name: 'SMART RGB FACADE', hex: 0xc084fc }
+                    ];
+                    const m = modes[simState.lightingSceneMode];
+                    world.buildingRoomLightMats.forEach(mat => {
+                        mat.color.setHex(m.hex);
+                        mat.emissive.setHex(m.hex);
+                    });
+                    statusEl.textContent = `${m.name} • EST. IDR ${estRev}M`;
+                    statusEl.className = 'mono font-bold text-emerald-400';
+                } else if (key === 'hvac') {
+                    statusEl.textContent = `${simState.hvacServiceRunning ? 'COOLING 18°C' : 'SERVICE STANDBY'} • IDR ${estRev}M/MO`;
+                    statusEl.className = 'mono font-bold text-emerald-400';
+                } else if (key === 'solar') {
+                    const kw = scale * 2.2;
+                    world.solarPanelMats.forEach(m => {
+                        m.emissiveIntensity = simState.solarExportActive ? 0.85 : 0.1;
+                    });
+                    statusEl.textContent = `${simState.solarExportActive ? `EXPORTING ${kw.toFixed(1)} kWp` : 'INVERTER IDLE'} • IDR ${estRev}M`;
+                    statusEl.className = 'mono font-bold text-emerald-400';
+                }
+            }
+        }
+
+        /**
+         * Executes the Interactive Action for the Currently Selected Station
+         */
+        function triggerStationSimulation() {
+            const key = simState.activeStation;
+            if (key === 'substation') simState.substationTapBoost = !simState.substationTapBoost;
+            if (key === 'distribution') simState.distFeederClosed = !simState.distFeederClosed;
+            if (key === 'pdkb') simState.pdkbBoomExtended = !simState.pdkbBoomExtended;
+            if (key === 'lighting') simState.lightingSceneMode = (simState.lightingSceneMode + 1) % 3;
+            if (key === 'hvac') simState.hvacServiceRunning = !simState.hvacServiceRunning;
+            if (key === 'solar') simState.solarExportActive = !simState.solarExportActive;
+
+            updateStationLiveStatus();
+        }
+
+        /**
+         * Updates Smooth Orbit Camera
+         */
+        function updateCamera() {
+            camState.theta += (camState.desiredTheta - camState.theta) * 0.11;
+            camState.phi += (camState.desiredPhi - camState.phi) * 0.11;
+            camState.radius += (camState.desiredRadius - camState.radius) * 0.11;
+            camState.target.lerp(camState.desiredTarget, 0.11);
+
+            const { theta, phi, radius, target } = camState;
+            camera.position.x = target.x + radius * Math.sin(phi) * Math.sin(theta);
+            camera.position.y = target.y + radius * Math.cos(phi);
+            camera.position.z = target.z + radius * Math.sin(phi) * Math.cos(theta);
+            camera.lookAt(target);
+        }
+
+        /**
+         * Sets up Mouse/Touch Orbit, 3D Station Clicks & HUD Listeners
+         */
+        function setupEvents() {
+            const canvas = renderer.domElement;
+            let downPos = { x: 0, y: 0 };
+
+            canvas.addEventListener('mousedown', (e) => {
+                camState.isDragging = true;
+                camState.prevMouse = { x: e.clientX, y: e.clientY };
+                downPos = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!camState.isDragging) return;
+                const dx = e.clientX - camState.prevMouse.x;
+                const dy = e.clientY - camState.prevMouse.y;
+                camState.desiredTheta -= dx * 0.007;
+                camState.desiredPhi = Math.max(0.25, Math.min(Math.PI / 2 - 0.05, camState.desiredPhi - dy * 0.007));
+                camState.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mouseup', (e) => {
+                camState.isDragging = false;
+                if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 6 && e.target === canvas) {
+                    handle3DClick(e.clientX, e.clientY);
+                }
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camState.desiredRadius = Math.max(3.8, Math.min(20.0, camState.desiredRadius + e.deltaY * 0.008));
+            }, { passive: false });
+
+            // Touch Orbit & Tap
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    camState.isDragging = true;
+                    camState.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    downPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    camState.isDragging = false;
+                    camState.pinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && camState.isDragging) {
+                    const dx = e.touches[0].clientX - camState.prevMouse.x;
+                    const dy = e.touches[0].clientY - camState.prevMouse.y;
+                    camState.desiredTheta -= dx * 0.008;
+                    camState.desiredPhi = Math.max(0.25, Math.min(Math.PI / 2 - 0.05, camState.desiredPhi - dy * 0.008));
+                    camState.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    const dist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    camState.desiredRadius = Math.max(3.8, Math.min(20.0, camState.desiredRadius + (camState.pinchDist - dist) * 0.025));
+                    camState.pinchDist = dist;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', (e) => {
+                camState.isDragging = false;
+                if (e.changedTouches.length === 1) {
+                    const t = e.changedTouches[0];
+                    if (Math.hypot(t.clientX - downPos.x, t.clientY - downPos.y) < 10) {
+                        handle3DClick(t.clientX, t.clientY);
+                    }
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Bottom 6 Station Buttons
+            document.querySelectorAll('.station-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectStation(btn.getAttribute('data-station'), true);
+                });
+            });
+
+            // Top Zone Overview Buttons
+            const zoneBtns = document.querySelectorAll('.zone-btn');
+            zoneBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const z = btn.getAttribute('data-zone');
+                    if (z === 'all') {
+                        camState.desiredTheta = 0.32;
+                        camState.desiredPhi = 1.04;
+                        camState.desiredRadius = 13.5;
+                        camState.desiredTarget.set(0, 0.9, 0.2);
+                    } else if (z === 'utility') {
+                        camState.desiredTheta = 0.05;
+                        camState.desiredPhi = 1.12;
+                        camState.desiredRadius = 9.5;
+                        camState.desiredTarget.set(0, 1.1, -1.8);
+                    } else if (z === 'biz') {
+                        camState.desiredTheta = 0.05;
+                        camState.desiredPhi = 1.12;
+                        camState.desiredRadius = 9.5;
+                        camState.desiredTarget.set(0, 1.0, 2.1);
+                    }
+
+                    zoneBtns.forEach(b => {
+                        b.classList.remove('bg-sky-500', 'text-slate-950', 'font-bold');
+                        b.classList.add('text-slate-300', 'font-medium');
+                    });
+                    btn.classList.remove('text-slate-300', 'font-medium');
+                    btn.classList.add('bg-sky-500', 'text-slate-950', 'font-bold');
+                });
+            });
+
+            // Station Action Button & Project Scale Slider
+            document.getElementById('btn-run-sim').addEventListener('click', triggerStationSimulation);
+
+            const bizSlider = document.getElementById('biz-slider');
+            bizSlider.addEventListener('input', () => {
+                simState.projectScale = parseInt(bizSlider.value, 10);
+                updateStationLiveStatus();
+            });
+        }
+
+        /**
+         * Handles Direct 3D Clicking on any of the 6 Station Models
+         */
+        function handle3DClick(clientX, clientY) {
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(clickableMeshes, false);
+            if (hits.length > 0) {
+                selectStation(hits[0].object.userData.stationKey, true);
+            }
+        }
+
+        /**
+         * Main Render & Animation Loop
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const t = clock.getElapsedTime();
+
+            // 1. Pulse Selection Ring under Active Station
+            if (world.selectionRing) {
+                const s = 1.0 + Math.sin(t * 3.5) * 0.04;
+                world.selectionRing.scale.set(s, s, 1);
+            }
+
+            // 2. Smoothly articulate PDKB Insulated Bucket Boom up to 20kV Line
+            if (world.pdkbBoomPivot) {
+                const targetAngle = simState.pdkbBoomExtended ? -0.68 : -0.22;
+                world.pdkbBoomPivot.rotation.z += (targetAngle - world.pdkbBoomPivot.rotation.z) * 0.08;
+            }
+
+            // 3. Spin HVAC Condenser Fans & Blow Cold Airflow Particles
+            if (simState.hvacServiceRunning) {
+                world.acFanBlades.forEach(fan => {
+                    fan.rotation.z -= dt * 16.0;
+                });
+                world.acColdAirParticles.forEach(p => {
+                    p.visible = true;
+                    const cycle = (t * 0.9 + p.userData.offset) % 1;
+                    p.position.z = 0.05 + cycle * 0.95;
+                    p.position.x = p.userData.baseX + Math.sin(t * 4 + p.userData.offset) * 0.06;
+                });
+            } else {
+                world.acColdAirParticles.forEach(p => p.visible = false);
+            }
+
+            // 4. Animate Rooftop Solar PLTS Energy Orbs
+            if (world.solarCurve) {
+                world.solarFlowOrbs.forEach(orb => {
+                    orb.mesh.visible = simState.solarExportActive;
+                    if (simState.solarExportActive) {
+                        const u = (t * 0.55 + orb.offset) % 1;
+                        orb.mesh.position.copy(world.solarCurve.getPointAt(u));
+                    }
+                });
+            }
+
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        // Launch Careers & Technopreneurship Simulator on load
+        window.onload = function () {
+            init();
+            animate();
+        };
+    </script>
+</body>
+
+</html>
