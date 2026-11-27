@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Beginner Electrical Panel Box Simulator - Three.js</title>
+    <!-- Tailwind CSS for clean technical HUD -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js Library (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0b1120;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+
+        /* Custom sleek range slider */
+        input[type="range"] {
+            accent-color: #f59e0b;
+        }
+    </style>
+</head>
+
+<body class="relative w-screen h-screen overflow-hidden text-slate-100">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+    <!-- Top Header & Live Telemetry Bar -->
+    <header
+        class="absolute top-3 left-3 right-3 flex flex-col lg:flex-row justify-between items-start lg:items-center pointer-events-none gap-2.5 z-10">
+        <!-- Title & Instructions -->
+        <div
+            class="bg-slate-900/85 backdrop-blur-md border border-slate-700/70 px-4 py-2.5 rounded-2xl shadow-xl pointer-events-auto">
+            <div class="flex items-center gap-2">
+                <span id="power-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Beginner Electrical Panel Trainer
+                </h1>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Click switches directly in 3D or use controls • Drag to orbit •
+                Scroll to zoom</p>
+        </div>
+
+        <!-- Live Digital Multimeter Telemetry & Camera Views -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <!-- Multimeter Readout Box -->
+            <div
+                class="bg-slate-950/90 backdrop-blur-md border border-slate-700/80 px-3.5 py-2 rounded-2xl shadow-xl flex items-center gap-4">
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Voltage</div>
+                    <div id="hud-volts" class="mono text-sm sm:text-base font-bold text-amber-400">220.0 V</div>
+                </div>
+                <div class="w-px h-7 bg-slate-800"></div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Current</div>
+                    <div id="hud-amps" class="mono text-sm sm:text-base font-bold text-sky-400">8.4 A</div>
+                </div>
+                <div class="w-px h-7 bg-slate-800"></div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">Power</div>
+                    <div id="hud-watts" class="mono text-sm sm:text-base font-bold text-emerald-400">1848 W</div>
+                </div>
+            </div>
+
+            <!-- Camera View Presets -->
+            <div
+                class="flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-md border border-slate-700/70 p-1.5 rounded-2xl shadow-xl">
+                <button data-view="full"
+                    class="view-btn bg-amber-500 text-slate-950 font-semibold text-xs px-2.5 py-1.5 rounded-xl transition">Full
+                    Rig</button>
+                <button data-view="panel"
+                    class="view-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">Panel
+                    Inside</button>
+                <button data-view="loads"
+                    class="view-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">Test
+                    Loads</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Educational Component Inspector Toast (Appears when hovering/clicking components) -->
+    <div id="inspector-card"
+        class="absolute top-24 left-3 sm:left-auto sm:right-3 max-w-xs bg-slate-900/90 backdrop-blur-md border border-amber-500/40 p-3.5 rounded-2xl shadow-2xl pointer-events-auto z-10 transition-all">
+        <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="insp-badge"
+                class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300">Component
+                Guide</span>
+            <span id="insp-rating" class="mono text-[11px] text-slate-400">230V AC / 50Hz</span>
+        </div>
+        <h2 id="insp-title" class="text-sm font-bold text-white">Distribution Board (MCB Box)</h2>
+        <p id="insp-desc" class="text-xs text-slate-300 mt-1 leading-relaxed">
+            Power enters from the utility grid into the Main MCB, flows through the ELCB safety switch, and splits via
+            copper busbars into protected branch circuits.
+        </p>
+    </div>
+
+    <!-- Bottom Interactive Breaker & Simulation Control Deck -->
+    <footer class="absolute bottom-3 left-3 right-3 flex flex-col items-center pointer-events-none z-10">
+        <div
+            class="bg-slate-900/90 backdrop-blur-md border border-slate-700/70 p-3 sm:p-3.5 rounded-2xl shadow-2xl pointer-events-auto w-full max-w-4xl flex flex-col gap-2.5">
+
+            <!-- Top Row: Enclosure Door, ELCB Test, Overload Simulator, Current Flow -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button id="btn-door"
+                        class="bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-100 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95 flex items-center gap-1.5">
+                        <span>🚪</span>
+                        <span>Door: OPEN</span>
+                    </button>
+                    <button id="btn-flow"
+                        class="bg-sky-500/20 border border-sky-400/50 text-sky-200 hover:bg-sky-500/30 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95 flex items-center gap-1.5">
+                        <span>⚡</span>
+                        <span>Electron Flow: ON</span>
+                    </button>
+                </div>
+
+                <!-- Load Intensity Slider (Simulates turning up appliance power to test overload trip!) -->
+                <div class="flex items-center gap-2.5 bg-slate-950/70 px-3 py-1.5 rounded-xl border border-slate-800">
+                    <span class="text-[11px] font-medium text-slate-300">Socket Load:</span>
+                    <input id="load-slider" type="range" min="2" max="22" step="1" value="6"
+                        class="w-24 sm:w-32 cursor-pointer">
+                    <span id="load-val" class="mono text-xs font-bold text-amber-400 w-10 text-right">6 A</span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button id="btn-rcd-test"
+                        class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-semibold px-3 py-1.5 rounded-xl transition active:scale-95"
+                        title="Simulate earth leakage fault">
+                        Test ELCB Trip
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Individual Circuit Breakers -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <!-- Main MCB -->
+                <button data-breaker="main"
+                    class="breaker-btn bg-emerald-600/25 border border-emerald-500/60 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-emerald-300">Main MCB</span>
+                        <span
+                            class="status-pill mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950">ON</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">32A Grid Input</span>
+                </button>
+
+                <!-- ELCB / RCD -->
+                <button data-breaker="elcb"
+                    class="breaker-btn bg-emerald-600/25 border border-emerald-500/60 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-emerald-300">ELCB / RCD</span>
+                        <span
+                            class="status-pill mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950">ON</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">30mA Leak Guard</span>
+                </button>
+
+                <!-- Circuit 1: Lighting -->
+                <button data-breaker="c1"
+                    class="breaker-btn bg-emerald-600/25 border border-emerald-500/60 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-amber-300">MCB 1 (6A)</span>
+                        <span
+                            class="status-pill mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950">ON</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">💡 Lamp Circuit</span>
+                </button>
+
+                <!-- Circuit 2: Cooling Fan -->
+                <button data-breaker="c2"
+                    class="breaker-btn bg-emerald-600/25 border border-emerald-500/60 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-sky-300">MCB 2 (10A)</span>
+                        <span
+                            class="status-pill mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950">ON</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">🌀 Motor / Fan</span>
+                </button>
+
+                <!-- Circuit 3: Wall Socket (16A Overloadable) -->
+                <button data-breaker="c3"
+                    class="breaker-btn col-span-2 sm:col-span-1 bg-emerald-600/25 border border-emerald-500/60 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-rose-300">MCB 3 (16A)</span>
+                        <span
+                            class="status-pill mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950">ON</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">🔌 Power Socket</span>
+                </button>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Global Three.js & Electrical Simulation State
+         */
+        let scene, camera, renderer, clock;
+        let raycaster, mouse;
+        let interactiveMeshes = [];
+
+        // Electrical Circuit Simulation State
+        const sim = {
+            doorOpen: true,
+            showFlow: true,
+            breakers: {
+                main: true,   // 32A Main Double-Pole MCB
+                elcb: true,   // 40A / 30mA Residual Current Device
+                c1: true,     // 6A Lighting Circuit
+                c2: true,     // 10A Motor/Fan Circuit
+                c3: true      // 16A Power Outlet Circuit
+            },
+            tripped: {
+                elcb: false,
+                c3: false
+            },
+            socketLoadAmps: 6, // Adjustable via slider (if > 16A, MCB 3 trips!)
+            gridVoltage: 220.0
+        };
+
+        // References to 3D Animated Objects & Materials
+        const parts = {
+            doorPivot: null,
+            toggles: {},         // Lever pivots for main, elcb, c1, c2, c3
+            pilotLights: {},     // R, Y, B phase indicator materials
+            bulbMat: null,
+            bulbLight: null,
+            fanBlades: null,
+            socketLedMat: null,
+            meterTex: null,
+            meterCanvas: null,
+            meterCtx: null,
+            flowPaths: [],       // Wire curves & animated electron spheres
+            electrons: []
+        };
+
+        // Educational Metadata for Interactive Inspector
+        const COMPONENT_INFO = {
+            main: {
+                badge: 'Incoming Protection',
+                rating: '32A • 2-Pole MCB',
+                title: 'Main Miniature Circuit Breaker',
+                desc: 'The primary master switch receiving Live (Brown) and Neutral (Blue) power from the utility meter. Cuts all power to the board when switched off.'
+            },
+            elcb: {
+                badge: 'Human Safety Guard',
+                rating: '40A • 30mA Sensitivity',
+                title: 'ELCB / RCD Residual Current Device',
+                desc: 'Monitors current balance between Live and Neutral. If leakage exceeds 30mA (such as electric shock), it trips in milliseconds to save lives.'
+            },
+            c1: {
+                badge: 'Branch Circuit 1',
+                rating: '6A • Type B Curve',
+                title: 'Lighting Circuit Breaker (MCB 1)',
+                desc: 'Protects thin 1.5mm² lighting wires against short circuits and overloads. Supplies power to the overhead incandescent test lamp.'
+            },
+            c2: {
+                badge: 'Branch Circuit 2',
+                rating: '10A • Type C Curve',
+                title: 'Inductive Motor / Fan Breaker (MCB 2)',
+                desc: 'Designed with a Type-C magnetic trip curve to handle startup inrush current from electric motors like our cooling fan.'
+            },
+            c3: {
+                badge: 'Branch Circuit 3',
+                rating: '16A • Heavy Duty',
+                title: 'Power Socket Breaker (MCB 3)',
+                desc: 'Feeds 2.5mm² socket wiring. Try raising the Socket Load slider above 16A to observe automatic thermal overload tripping!'
+            },
+            busbar: {
+                badge: 'Power Distribution',
+                rating: 'Solid Copper • 63A Max',
+                title: 'Copper Phase Busbar & Neutral/Earth Bars',
+                desc: 'Distributes Live power evenly from the ELCB output to all branch MCBs. Green/Yellow Earth bar safely grounds metal enclosures.'
+            },
+            door: {
+                badge: 'IP54 Enclosure',
+                rating: 'Powder-Coated Steel',
+                title: 'Protective Panel Box Door',
+                desc: 'Prevents accidental contact with live busbars and terminals while displaying Phase Pilot Lamps (L1, L2, L3) and Digital Volt/Ammeter.'
+            },
+            lamp: {
+                badge: 'Resistive Load',
+                rating: '100W • 0.45A @ 220V',
+                title: 'Test Lamp Load (Circuit 1)',
+                desc: 'A simple resistive load controlled by MCB 1. Lights up warmly when Main, ELCB, and MCB 1 form a closed circuit.'
+            },
+            fan: {
+                badge: 'Inductive Load',
+                rating: '440W • 2.0A @ 220V',
+                title: 'AC Cooling Fan Motor (Circuit 2)',
+                desc: 'Converts electrical energy into mechanical rotation. Powered by MCB 2 through external PVC conduit.'
+            },
+            socket: {
+                badge: 'Variable Appliance Load',
+                rating: '2A – 22A Adjustable',
+                title: 'Industrial Test Outlet (Circuit 3)',
+                desc: 'Connected to MCB 3. Exceeding the 16A breaker rating causes heat buildup and trips MCB 3 automatically.'
+            }
+        };
+
+        // Smooth Orbit Camera Controller State
+        const camState = {
+            theta: 0.28,
+            phi: 1.32,
+            radius: 6.2,
+            target: new THREE.Vector3(0.2, 1.55, 0),
+            desiredTheta: 0.28,
+            desiredPhi: 1.32,
+            desiredRadius: 6.2,
+            desiredTarget: new THREE.Vector3(0.2, 1.55, 0),
+            isDragging: false,
+            prevMouse: { x: 0, y: 0 },
+            pinchDist: 0
+        };
+
+        /**
+         * Helper: Creates a shadow-casting box mesh with optional interactive metadata
+         */
+        function makeBox(w, h, d, material, interactKey = null) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            if (interactKey) {
+                mesh.userData.interactKey = interactKey;
+                interactiveMeshes.push(mesh);
+            }
+            return mesh;
+        }
+
+        /**
+         * Helper: Creates a procedural canvas texture for labels and meters
+         */
+        function createLabelTexture(text, bgColor = '#1e293b', textColor = '#f8fafc', subtext = '') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, 256, 128);
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(3, 3, 250, 122);
+
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 34px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 128, subtext ? 48 : 64);
+
+            if (subtext) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '600 22px JetBrains Mono, monospace';
+                ctx.fillText(subtext, 128, 92);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        /**
+         * Initialize Scene, Camera, Renderer, Lighting, and Electrical Rig
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0b1120);
+            scene.fog = new THREE.FogExp2(0x0b1120, 0.035);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            setupLights();
+            buildWorkshopEnvironment();
+            buildElectricalPanelBox();
+            buildBreakersAndBusbars();
+            buildExternalLoadsAndConduits();
+            buildAnimatedElectronPaths();
+
+            clock = new THREE.Clock();
+            setupEvents();
+            recalculateElectricalState();
+        }
+
+        /**
+         * Workshop & Inspection Lighting
+         */
+        function setupLights() {
+            const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.75);
+            scene.add(hemi);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
+            keyLight.position.set(4, 7, 6);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 2048;
+            keyLight.shadow.mapSize.height = 2048;
+            keyLight.shadow.camera.near = 0.5;
+            keyLight.shadow.camera.far = 20;
+            const d = 4.5;
+            keyLight.shadow.camera.left = -d;
+            keyLight.shadow.camera.right = d;
+            keyLight.shadow.camera.top = d;
+            keyLight.shadow.camera.bottom = -d;
+            keyLight.shadow.bias = -0.0005;
+            scene.add(keyLight);
+
+            // Warm interior panel inspection light
+            const panelLight = new THREE.PointLight(0xfef3c7, 0.65, 3.5);
+            panelLight.position.set(-0.6, 1.85, 0.65);
+            scene.add(panelLight);
+
+            // Dynamic point light for Circuit 1 Test Lamp
+            parts.bulbLight = new THREE.PointLight(0xffb703, 1.5, 4.0);
+            parts.bulbLight.position.set(1.65, 2.35, 0.35);
+            scene.add(parts.bulbLight);
+        }
+
+        /**
+         * Builds the Lab Training Wall, Workbench & Grid Floor
+         */
+        function buildWorkshopEnvironment() {
+            // Floor
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(30, 30),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            const grid = new THREE.GridHelper(20, 20, 0x1e293b, 0x1e293b);
+            grid.position.y = 0.002;
+            scene.add(grid);
+
+            // Training Wall Board (Backboard where panel & loads are mounted)
+            const boardMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+            const wallBoard = makeBox(5.2, 3.2, 0.14, boardMat);
+            wallBoard.position.set(0.25, 1.65, -0.25);
+            scene.add(wallBoard);
+
+            // Aluminum Frame around Training Wall
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4, metalness: 0.7 });
+            const topRail = makeBox(5.3, 0.08, 0.18, frameMat);
+            topRail.position.set(0.25, 3.25, -0.25);
+            scene.add(topRail);
+
+            const botRail = makeBox(5.3, 0.08, 0.18, frameMat);
+            botRail.position.set(0.25, 0.05, -0.25);
+            scene.add(botRail);
+
+            // Header Signboard on Training Wall
+            const signTex = createLabelTexture('ELECTRICAL LAB TRAINER', '#0f172a', '#fbbf24', '220V AC SINGLE-PHASE');
+            const signBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(1.8, 0.32, 0.04),
+                new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4 })
+            );
+            signBoard.position.set(0.25, 2.98, -0.16);
+            scene.add(signBoard);
+        }
+
+        /**
+         * Builds the Steel Electrical Panel Enclosure, DIN Rails, Busbars & Hinged Door
+         */
+        function buildElectricalPanelBox() {
+            const panelGroup = new THREE.Group();
+            panelGroup.position.set(-0.75, 1.55, -0.18);
+            scene.add(panelGroup);
+
+            const boxMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.45, metalness: 0.35 });
+            const interiorMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+            const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.8 });
+
+            const w = 1.65;
+            const h = 2.05;
+            const d = 0.34;
+            const t = 0.04;
+
+            // Backplate
+            const back = makeBox(w, h, t, interiorMat);
+            back.position.set(0, 0, t / 2);
+            panelGroup.add(back);
+
+            // Top, Bottom, Left, Right Walls of Enclosure
+            const topW = makeBox(w, t, d, boxMat);
+            topW.position.set(0, h / 2 - t / 2, d / 2);
+            panelGroup.add(topW);
+
+            const botW = makeBox(w, t, d, boxMat);
+            botW.position.set(0, -h / 2 + t / 2, d / 2);
+            panelGroup.add(botW);
+
+            const leftW = makeBox(t, h, d, boxMat);
+            leftW.position.set(-w / 2 + t / 2, 0, d / 2);
+            panelGroup.add(leftW);
+
+            const rightW = makeBox(t, h, d, boxMat);
+            rightW.position.set(w / 2 - t / 2, 0, d / 2);
+            panelGroup.add(rightW);
+
+            // Two Metallic DIN Rails (Top row for Main & ELCB, Bottom row for Branch MCBs)
+            [0.36, -0.32].forEach(ry => {
+                const dinRail = makeBox(w - 0.24, 0.11, 0.03, railMat);
+                dinRail.position.set(0, ry, 0.055);
+                panelGroup.add(dinRail);
+            });
+
+            // Neutral Terminal Block (Blue) & Earth Ground Bar (Green/Yellow) at Top/Bottom
+            const neutralBarMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
+            const neutralBlock = makeBox(0.55, 0.09, 0.08, neutralBarMat, 'busbar');
+            neutralBlock.position.set(-0.35, 0.78, 0.08);
+            panelGroup.add(neutralBlock);
+
+            const earthBarMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
+            const earthBlock = makeBox(0.55, 0.09, 0.08, earthBarMat, 'busbar');
+            earthBlock.position.set(0.35, 0.78, 0.08);
+            panelGroup.add(earthBlock);
+
+            // Brass Screws on Terminal Bars
+            const brassMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.8 });
+            for (let i = 0; i < 6; i++) {
+                const screwN = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.09, 8), brassMat);
+                screwN.position.set(-0.55 + i * 0.08, 0.78, 0.085);
+                panelGroup.add(screwN);
+
+                const screwE = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.09, 8), brassMat);
+                screwE.position.set(0.15 + i * 0.08, 0.78, 0.085);
+                panelGroup.add(screwE);
+            }
+
+            // --- Hinged Front Door (Pivots on Left Edge) ---
+            parts.doorPivot = new THREE.Group();
+            parts.doorPivot.position.set(-w / 2, 0, d);
+            // Start opened at -115 degrees so beginner can see inside immediately
+            parts.doorPivot.rotation.y = -2.0;
+            panelGroup.add(parts.doorPivot);
+
+            const doorMesh = makeBox(w, h, 0.035, boxMat, 'door');
+            doorMesh.position.set(w / 2, 0, 0.018);
+            parts.doorPivot.add(doorMesh);
+
+            // Acrylic Inspection Window on Door
+            const glassMat = new THREE.MeshStandardMaterial({
+                color: 0x93c5fd,
+                transparent: true,
+                opacity: 0.25,
+                roughness: 0.1
+            });
+            const windowPane = new THREE.Mesh(new THREE.BoxGeometry(w - 0.36, h - 0.65, 0.042), glassMat);
+            windowPane.position.set(w / 2, -0.12, 0.018);
+            parts.doorPivot.add(windowPane);
+
+            // Door Latch Handle
+            const handleMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+            const latch = makeBox(0.05, 0.22, 0.05, handleMat, 'door');
+            latch.position.set(w - 0.1, 0, 0.045);
+            parts.doorPivot.add(latch);
+
+            // High-Voltage Warning Triangle Sticker on Door
+            const warnTex = createLabelTexture('⚡ 220V', '#facc15', '#0f172a', 'DANGER');
+            const sticker = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.32, 0.18),
+                new THREE.MeshBasicMaterial({ map: warnTex })
+            );
+            sticker.position.set(w / 2, -0.82, 0.038);
+            parts.doorPivot.add(sticker);
+
+            // 3 Phase Pilot Indicator Lamps (Red, Yellow, Green) at top of Door
+            const pilotColors = [
+                { key: 'l1', color: 0xef4444, x: 0.35 },
+                { key: 'l2', color: 0xf59e0b, x: 0.52 },
+                { key: 'l3', color: 0x10b981, x: 0.69 }
+            ];
+            pilotColors.forEach(p => {
+                const mat = new THREE.MeshStandardMaterial({
+                    color: p.color,
+                    emissive: p.color,
+                    emissiveIntensity: 1.2,
+                    roughness: 0.2
+                });
+                parts.pilotLights[p.key] = mat;
+                const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 14), mat);
+                lamp.position.set(p.x, 0.76, 0.042);
+                parts.doorPivot.add(lamp);
+            });
+
+            // Digital Volt/Ammeter Screen embedded on Front Door
+            parts.meterCanvas = document.createElement('canvas');
+            parts.meterCanvas.width = 256;
+            parts.meterCanvas.height = 128;
+            parts.meterCtx = parts.meterCanvas.getContext('2d');
+            parts.meterTex = new THREE.CanvasTexture(parts.meterCanvas);
+
+            const meterScreen = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.46, 0.24),
+                new THREE.MeshBasicMaterial({ map: parts.meterTex })
+            );
+            meterScreen.position.set(1.18, 0.76, 0.038);
+            parts.doorPivot.add(meterScreen);
+        }
+
+        /**
+         * Helper: Creates a single realistic DIN-rail MCB or ELCB Module with animated toggle lever
+         */
+        function createBreakerModule(config) {
+            const { key, x, y, poles, label, rating, accentColor, hasTestBtn } = config;
+            const group = new THREE.Group();
+            group.position.set(x, y, 0.07);
+
+            const width = poles * 0.19;
+            const height = 0.44;
+            const depth = 0.20;
+
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+            const body = makeBox(width - 0.01, height, depth, bodyMat, key);
+            body.position.set(0, 0, depth / 2);
+            group.add(body);
+
+            // Front raised nose
+            const nose = makeBox(width - 0.01, height * 0.56, 0.06, bodyMat, key);
+            nose.position.set(0, 0, depth + 0.03);
+            group.add(nose);
+
+            // Color-coded Header Label
+            const labelTex = createLabelTexture(label, accentColor, '#ffffff', rating);
+            const labelPlate = new THREE.Mesh(
+                new THREE.PlaneGeometry(width - 0.03, 0.095),
+                new THREE.MeshBasicMaterial({ map: labelTex })
+            );
+            labelPlate.position.set(0, 0.16, depth + 0.002);
+            group.add(labelPlate);
+
+            // Optional Yellow 'T' Test Button on ELCB/RCD
+            if (hasTestBtn) {
+                const testMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 });
+                const testBtn = makeBox(0.065, 0.055, 0.03, testMat, 'elcb_test');
+                testBtn.position.set(0.09, 0.06, depth + 0.065);
+                group.add(testBtn);
+            }
+
+            // Articulated Toggle Lever Pivot (Rotates up for ON, down for OFF/TRIP)
+            const leverPivot = new THREE.Group();
+            leverPivot.position.set(0, -0.02, depth + 0.055);
+            leverPivot.rotation.x = -0.45; // UP = ON
+            group.add(leverPivot);
+
+            const leverMat = new THREE.MeshStandardMaterial({
+                color: key === 'main' ? 0xdc2626 : (key === 'elcb' ? 0x2563eb : 0x1e293b),
+                roughness: 0.4
+            });
+            const leverArm = makeBox(width * 0.68, 0.032, 0.075, leverMat, key);
+            leverArm.position.set(0, 0, 0.035);
+            leverPivot.add(leverArm);
+
+            parts.toggles[key] = leverPivot;
+            return group;
+        }
+
+        /**
+         * Builds Main MCB, ELCB/RCD, Copper Comb Busbar, and 3 Branch Circuit Breakers
+         */
+        function buildBreakersAndBusbars() {
+            const panelOrigin = new THREE.Group();
+            panelOrigin.position.set(-0.75, 1.55, -0.18);
+            scene.add(panelOrigin);
+
+            // Top Row: Main 2-Pole MCB & ELCB/RCD
+            panelOrigin.add(createBreakerModule({
+                key: 'main',
+                x: -0.36,
+                y: 0.36,
+                poles: 2,
+                label: 'MAIN MCB',
+                rating: 'C32 • 2P',
+                accentColor: '#b91c1c'
+            }));
+
+            panelOrigin.add(createBreakerModule({
+                key: 'elcb',
+                x: 0.22,
+                y: 0.36,
+                poles: 2,
+                label: 'ELCB / RCD',
+                rating: '40A 30mA',
+                accentColor: '#1d4ed8',
+                hasTestBtn: true
+            }));
+
+            // Bottom Row: 3 Branch MCBs (Lighting 6A, Fan 10A, Socket 16A)
+            panelOrigin.add(createBreakerModule({
+                key: 'c1',
+                x: -0.34,
+                y: -0.32,
+                poles: 1.25,
+                label: 'MCB 1',
+                rating: 'B6 • LIGHT',
+                accentColor: '#d97706'
+            }));
+
+            panelOrigin.add(createBreakerModule({
+                key: 'c2',
+                x: 0.0,
+                y: -0.32,
+                poles: 1.25,
+                label: 'MCB 2',
+                rating: 'C10 • FAN',
+                accentColor: '#0284c7'
+            }));
+
+            panelOrigin.add(createBreakerModule({
+                key: 'c3',
+                x: 0.34,
+                y: -0.32,
+                poles: 1.25,
+                label: 'MCB 3',
+                rating: 'C16 • PLUG',
+                accentColor: '#e11d48'
+            }));
+
+            // Copper Comb Busbar connecting the bottom terminals of MCB 1, 2, and 3
+            const copperMat = new THREE.MeshStandardMaterial({
+                color: 0xd97706,
+                roughness: 0.25,
+                metalness: 0.85
+            });
+            const busbarStrip = makeBox(0.84, 0.045, 0.02, copperMat, 'busbar');
+            busbarStrip.position.set(0, -0.56, 0.18);
+            panelOrigin.add(busbarStrip);
+
+            // Red insulated busbar cover
+            const redCover = makeBox(0.86, 0.03, 0.026, new THREE.MeshStandardMaterial({ color: 0xdc2626 }), 'busbar');
+            redCover.position.set(0, -0.57, 0.185);
+            panelOrigin.add(redCover);
+        }
+
+        /**
+         * Builds External Loads on the Right Side of the Training Wall:
+         * 1. Overhead Test Lamp (Circuit 1)
+         * 2. Cooling Fan Motor (Circuit 2)
+         * 3. Industrial Power Socket Box (Circuit 3)
+         */
+        function buildExternalLoadsAndConduits() {
+            const pvcMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 });
+
+            // PVC Conduits running from right side of Panel Box to Loads
+            const conduitConfigs = [
+                { y: 2.35, len: 1.45 },
+                { y: 1.55, len: 1.45 },
+                { y: 0.78, len: 1.45 }
+            ];
+            conduitConfigs.forEach(c => {
+                const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, c.len, 12), pvcMat);
+                pipe.rotation.z = Math.PI / 2;
+                pipe.position.set(0.8, c.y, -0.15);
+                pipe.castShadow = true;
+                scene.add(pipe);
+            });
+
+            // --- LOAD 1: Circuit 1 Overhead Lamp (Top Right) ---
+            const lampGroup = new THREE.Group();
+            lampGroup.position.set(1.65, 2.35, -0.12);
+            scene.add(lampGroup);
+
+            const basePlate = makeBox(0.26, 0.26, 0.06, new THREE.MeshStandardMaterial({ color: 0x334155 }), 'lamp');
+            lampGroup.add(basePlate);
+
+            const socketNeck = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.05, 0.06, 0.16, 16),
+                new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+            );
+            socketNeck.rotation.x = Math.PI / 2;
+            socketNeck.position.z = 0.09;
+            lampGroup.add(socketNeck);
+
+            parts.bulbMat = new THREE.MeshStandardMaterial({
+                color: 0xfef3c7,
+                emissive: 0xfbbf24,
+                emissiveIntensity: 1.8,
+                roughness: 0.15
+            });
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 20), parts.bulbMat);
+            bulb.position.z = 0.22;
+            bulb.userData.interactKey = 'lamp';
+            interactiveMeshes.push(bulb);
+            lampGroup.add(bulb);
+
+            // --- LOAD 2: Circuit 2 Electric Fan Motor (Middle Right) ---
+            const fanGroup = new THREE.Group();
+            fanGroup.position.set(1.65, 1.55, -0.12);
+            scene.add(fanGroup);
+
+            const fanMount = makeBox(0.32, 0.32, 0.06, new THREE.MeshStandardMaterial({ color: 0x334155 }), 'fan');
+            fanGroup.add(fanMount);
+
+            const motorHub = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.075, 0.075, 0.16, 18),
+                new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.5 })
+            );
+            motorHub.rotation.x = Math.PI / 2;
+            motorHub.position.z = 0.10;
+            motorHub.userData.interactKey = 'fan';
+            interactiveMeshes.push(motorHub);
+            fanGroup.add(motorHub);
+
+            // Spinning Fan Blades Group
+            parts.fanBlades = new THREE.Group();
+            parts.fanBlades.position.z = 0.19;
+            fanGroup.add(parts.fanBlades);
+
+            const bladeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3 });
+            for (let i = 0; i < 4; i++) {
+                const bladePivot = new THREE.Group();
+                bladePivot.rotation.z = (i * Math.PI) / 2;
+                const blade = makeBox(0.065, 0.21, 0.012, bladeMat, 'fan');
+                blade.position.y = 0.12;
+                blade.rotation.y = 0.35; // Pitch angle
+                bladePivot.add(blade);
+                parts.fanBlades.add(bladePivot);
+            }
+
+            // --- LOAD 3: Circuit 3 Industrial Power Socket Box (Bottom Right) ---
+            const sockGroup = new THREE.Group();
+            sockGroup.position.set(1.65, 0.78, -0.10);
+            scene.add(sockGroup);
+
+            const sockBox = makeBox(0.34, 0.38, 0.16, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }), 'socket');
+            sockBox.position.z = 0.06;
+            sockGroup.add(sockBox);
+
+            // 3-Pin Socket Holes (Live, Neutral, Earth)
+            const holeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            [[-0.06, -0.04], [0.06, -0.04], [0, 0.06]].forEach(([hx, hy]) => {
+                const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 12), holeMat);
+                hole.rotation.x = Math.PI / 2;
+                hole.position.set(hx, hy, 0.142);
+                sockGroup.add(hole);
+            });
+
+            // Power Status Neon LED on Socket
+            parts.socketLedMat = new THREE.MeshStandardMaterial({
+                color: 0xf43f5e,
+                emissive: 0xf43f5e,
+                emissiveIntensity: 1.5
+            });
+            const sockLed = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 10), parts.socketLedMat);
+            sockLed.position.set(0, 0.13, 0.145);
+            sockGroup.add(sockLed);
+        }
+
+        /**
+         * Builds Visible Live/Neutral Wires & Animated Electron Flow Particles
+         */
+        function buildAnimatedElectronPaths() {
+            const liveMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.5 }); // Brown Live
+            const neutralMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }); // Blue Neutral
+
+            // Define 3D wire paths inside and outside the panel
+            const wireRoutes = [
+                {
+                    id: 'grid_to_main',
+                    activeFn: () => true, // Grid supply is always live up to Main MCB
+                    mat: liveMat,
+                    points: [
+                        new THREE.Vector3(-1.15, 0.45, -0.05),
+                        new THREE.Vector3(-1.15, 1.55, -0.05),
+                        new THREE.Vector3(-1.15, 1.70, -0.05)
+                    ]
+                },
+                {
+                    id: 'main_to_elcb',
+                    activeFn: () => sim.breakers.main,
+                    mat: liveMat,
+                    points: [
+                        new THREE.Vector3(-1.05, 2.12, -0.05),
+                        new THREE.Vector3(-0.82, 2.22, -0.05),
+                        new THREE.Vector3(-0.58, 2.12, -0.05)
+                    ]
+                },
+                {
+                    id: 'elcb_to_busbar',
+                    activeFn: () => sim.breakers.main && sim.breakers.elcb,
+                    mat: liveMat,
+                    points: [
+                        new THREE.Vector3(-0.48, 1.70, -0.03),
+                        new THREE.Vector3(-0.48, 0.98, 0.01),
+                        new THREE.Vector3(-0.75, 0.98, 0.01)
+                    ]
+                },
+                {
+                    id: 'c1_to_lamp',
+                    activeFn: () => sim.breakers.main && sim.breakers.elcb && sim.breakers.c1,
+                    mat: liveMat,
+                    points: [
+                        new THREE.Vector3(-1.09, 1.44, -0.04),
+                        new THREE.Vector3(-0.15, 1.44, -0.04),
+                        new THREE.Vector3(-0.15, 2.35, -0.10),
+                        new THREE.Vector3(1.55, 2.35, -0.10)
+                    ]
+                },
+                {
+                    id: 'c2_to_fan',
+                    activeFn: () => sim.breakers.main && sim.breakers.elcb && sim.breakers.c2,
+                    mat: liveMat,
+                    points: [
+                        new THREE.Vector3(-0.75, 1.44, -0.04),
+                        new THREE.Vector3(0.05, 1.55, -0.10),
+                        new THREE.Vector3(1.55, 1.55, -0.10)
+                    ]
+                },
+                {
+                    id: 'c3_to_socket',
+                    activeFn: () => sim.breakers.main && sim.breakers.elcb && sim.breakers.c3,
+                    mat: liveMat,
+                    points: [
+                        new THREE.Vector3(-0.41, 1.44, -0.04),
+                        new THREE.Vector3(0.05, 0.78, -0.10),
+                        new THREE.Vector3(1.55, 0.78, -0.10)
+                    ]
+                },
+                {
+                    id: 'neutral_return',
+                    activeFn: () => sim.breakers.main && sim.breakers.elcb && (sim.breakers.c1 || sim.breakers.c2 || sim.breakers.c3),
+                    mat: neutralMat,
+                    points: [
+                        new THREE.Vector3(-0.98, 2.12, -0.06),
+                        new THREE.Vector3(-1.10, 2.33, -0.08)
+                    ]
+                }
+            ];
+
+            const electronGeo = new THREE.SphereGeometry(0.026, 8, 8);
+            const electronMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+            wireRoutes.forEach(route => {
+                const curve = new THREE.CatmullRomCurve3(route.points);
+                const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.013, 8, false), route.mat);
+                scene.add(tube);
+
+                // Create glowing energy dots traveling along each live conductor
+                const count = Math.max(3, Math.floor(curve.getLength() * 3.5));
+                for (let i = 0; i < count; i++) {
+                    const dot = new THREE.Mesh(electronGeo, electronMat);
+                    scene.add(dot);
+                    parts.electrons.push({
+                        mesh: dot,
+                        curve: curve,
+                        activeFn: route.activeFn,
+                        offset: i / count
+                    });
+                }
+            });
+        }
+
+        /**
+         * Updates the 3D Door Digital Multimeter Canvas Texture
+         */
+        function updateDoorMeterTexture(volts, amps, watts) {
+            const ctx = parts.meterCtx;
+            if (!ctx) return;
+
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(0, 0, 256, 128);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(2, 2, 252, 124);
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 34px JetBrains Mono, monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${volts.toFixed(0)} V`, 18, 48);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText(`${amps.toFixed(1)} A`, 18, 96);
+
+            ctx.fillStyle = '#34d399';
+            ctx.font = 'bold 22px JetBrains Mono, monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(`${Math.round(watts)}W`, 238, 94);
+
+            parts.meterTex.needsUpdate = true;
+        }
+
+        /**
+         * Recalculates Electrical Load, Overload Trips, 3D Visuals & HUD
+         */
+        function recalculateElectricalState() {
+            // 1. Check Thermal Overload on Circuit 3 (16A MCB)
+            if (sim.breakers.main && sim.breakers.elcb && sim.breakers.c3 && sim.socketLoadAmps > 16) {
+                sim.breakers.c3 = false;
+                sim.tripped.c3 = true;
+                showInspector('c3', '⚠️ OVERLOAD TRIPPED! Socket load exceeded 16A breaker rating. Lower the Socket Load slider to ≤16A and reset MCB 3.');
+            }
+
+            // 2. Calculate Active Currents
+            const powerUpToBusbar = sim.breakers.main && sim.breakers.elcb;
+            const c1Active = powerUpToBusbar && sim.breakers.c1;
+            const c2Active = powerUpToBusbar && sim.breakers.c2;
+            const c3Active = powerUpToBusbar && sim.breakers.c3;
+
+            let totalAmps = 0;
+            if (c1Active) totalAmps += 0.45; // 100W Lamp
+            if (c2Active) totalAmps += 2.00; // 440W Fan
+            if (c3Active) totalAmps += sim.socketLoadAmps;
+
+            const activeVolts = sim.breakers.main ? sim.gridVoltage : 0.0;
+            const totalWatts = activeVolts * totalAmps;
+
+            // 3. Update Top HUD Readouts
+            document.getElementById('hud-volts').textContent = `${activeVolts.toFixed(1)} V`;
+            document.getElementById('hud-amps').textContent = `${totalAmps.toFixed(1)} A`;
+            document.getElementById('hud-watts').textContent = `${Math.round(totalWatts)} W`;
+
+            const statusDot = document.getElementById('power-status-dot');
+            statusDot.className = `w-2.5 h-2.5 rounded-full ${powerUpToBusbar ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`;
+
+            // 4. Update Door Digital Multimeter & Pilot Lamps
+            updateDoorMeterTexture(activeVolts, totalAmps, totalWatts);
+            ['l1', 'l2', 'l3'].forEach(k => {
+                if (parts.pilotLights[k]) {
+                    parts.pilotLights[k].emissiveIntensity = sim.breakers.main ? 1.3 : 0.05;
+                }
+            });
+
+            // 5. Update 3D Breaker Lever Angles & Bottom Control Buttons
+            Object.keys(sim.breakers).forEach(key => {
+                const isOn = sim.breakers[key];
+                const isTripped = sim.tripped[key];
+
+                if (parts.toggles[key]) {
+                    parts.toggles[key].rotation.x = isOn ? -0.45 : 0.48;
+                }
+
+                const btn = document.querySelector(`.breaker-btn[data-breaker="${key}"]`);
+                if (btn) {
+                    const pill = btn.querySelector('.status-pill');
+                    btn.classList.remove('bg-emerald-600/25', 'border-emerald-500/60', 'bg-rose-600/30', 'border-rose-500', 'bg-slate-800/80', 'border-slate-700');
+                    pill.classList.remove('bg-emerald-500', 'bg-rose-500', 'bg-slate-600', 'text-slate-950', 'text-white');
+
+                    if (isOn) {
+                        btn.classList.add('bg-emerald-600/25', 'border-emerald-500/60');
+                        pill.classList.add('bg-emerald-500', 'text-slate-950');
+                        pill.textContent = 'ON';
+                    } else if (isTripped) {
+                        btn.classList.add('bg-rose-600/30', 'border-rose-500');
+                        pill.classList.add('bg-rose-500', 'text-white');
+                        pill.textContent = 'TRIP!';
+                    } else {
+                        btn.classList.add('bg-slate-800/80', 'border-slate-700');
+                        pill.classList.add('bg-slate-600', 'text-white');
+                        pill.textContent = 'OFF';
+                    }
+                }
+            });
+
+            // 6. Update External Loads (Lamp Glow & Socket LED)
+            if (parts.bulbMat && parts.bulbLight) {
+                parts.bulbMat.emissiveIntensity = c1Active ? 1.8 : 0.02;
+                parts.bulbLight.intensity = c1Active ? 1.5 : 0;
+            }
+            if (parts.socketLedMat) {
+                parts.socketLedMat.emissiveIntensity = c3Active ? 1.5 : 0.02;
+            }
+        }
+
+        /**
+         * Updates the Educational Component Inspector Card
+         */
+        function showInspector(key, customAlert = null) {
+            const info = COMPONENT_INFO[key];
+            if (!info) return;
+            document.getElementById('insp-badge').textContent = customAlert ? 'FAULT / SAFETY ALERT' : info.badge;
+            document.getElementById('insp-rating').textContent = info.rating;
+            document.getElementById('insp-title').textContent = info.title;
+            document.getElementById('insp-desc').textContent = customAlert || info.desc;
+        }
+
+        /**
+         * Toggles a Circuit Breaker by Key
+         */
+        function toggleBreaker(key) {
+            // Prevent turning on MCB 3 if socket load is still overloaded > 16A
+            if (key === 'c3' && !sim.breakers.c3 && sim.socketLoadAmps > 16) {
+                showInspector('c3', '⚠️ Cannot reset MCB 3 while Socket Load is above 16A! Reduce the Socket Load slider first.');
+                return;
+            }
+
+            sim.breakers[key] = !sim.breakers[key];
+            if (sim.breakers[key] && sim.tripped[key]) {
+                sim.tripped[key] = false;
+            }
+            showInspector(key);
+            recalculateElectricalState();
+        }
+
+        /**
+         * Triggers an Earth-Leakage Fault Test on the ELCB/RCD
+         */
+        function triggerElcbTest() {
+            if (!sim.breakers.main || !sim.breakers.elcb) {
+                showInspector('elcb', 'ℹ️ Main MCB and ELCB must both be ON to test the 30mA earth-leakage trip button.');
+                return;
+            }
+            sim.breakers.elcb = false;
+            sim.tripped.elcb = true;
+            showInspector('elcb', '⚡ ELCB TRIPPED! The test button simulated a 30mA earth leakage fault, immediately disconnecting all downstream circuits.');
+            recalculateElectricalState();
+        }
+
+        /**
+         * Updates Smooth Orbit Camera Position
+         */
+        function updateCamera() {
+            camState.theta += (camState.desiredTheta - camState.theta) * 0.12;
+            camState.phi += (camState.desiredPhi - camState.phi) * 0.12;
+            camState.radius += (camState.desiredRadius - camState.radius) * 0.12;
+            camState.target.lerp(camState.desiredTarget, 0.12);
+
+            const { theta, phi, radius, target } = camState;
+            camera.position.x = target.x + radius * Math.sin(phi) * Math.sin(theta);
+            camera.position.y = target.y + radius * Math.cos(phi);
+            camera.position.z = target.z + radius * Math.sin(phi) * Math.cos(theta);
+            camera.lookAt(target);
+        }
+
+        /**
+         * Sets up 3D Raycasting, Mouse/Touch Orbit, and UI Controls
+         */
+        function setupEvents() {
+            const canvas = renderer.domElement;
+            let downPos = { x: 0, y: 0 };
+
+            canvas.addEventListener('mousedown', (e) => {
+                camState.isDragging = true;
+                camState.prevMouse = { x: e.clientX, y: e.clientY };
+                downPos = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!camState.isDragging) return;
+                const dx = e.clientX - camState.prevMouse.x;
+                const dy = e.clientY - camState.prevMouse.y;
+                camState.desiredTheta -= dx * 0.007;
+                camState.desiredPhi = Math.max(0.25, Math.min(Math.PI / 2 - 0.04, camState.desiredPhi - dy * 0.007));
+                camState.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mouseup', (e) => {
+                camState.isDragging = false;
+                // Detect clean click (not drag) for 3D interactive switches
+                const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+                if (dist < 6 && e.target === canvas) {
+                    handleCanvasClick(e.clientX, e.clientY);
+                }
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camState.desiredRadius = Math.max(2.4, Math.min(11.0, camState.desiredRadius + e.deltaY * 0.005));
+            }, { passive: false });
+
+            // Touch Orbit & Tap
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    camState.isDragging = true;
+                    camState.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    downPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    camState.isDragging = false;
+                    camState.pinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && camState.isDragging) {
+                    const dx = e.touches[0].clientX - camState.prevMouse.x;
+                    const dy = e.touches[0].clientY - camState.prevMouse.y;
+                    camState.desiredTheta -= dx * 0.008;
+                    camState.desiredPhi = Math.max(0.25, Math.min(Math.PI / 2 - 0.04, camState.desiredPhi - dy * 0.008));
+                    camState.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    const dist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    camState.desiredRadius = Math.max(2.4, Math.min(11.0, camState.desiredRadius + (camState.pinchDist - dist) * 0.018));
+                    camState.pinchDist = dist;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', (e) => {
+                camState.isDragging = false;
+                if (e.changedTouches.length === 1) {
+                    const t = e.changedTouches[0];
+                    if (Math.hypot(t.clientX - downPos.x, t.clientY - downPos.y) < 10) {
+                        handleCanvasClick(t.clientX, t.clientY);
+                    }
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // UI: Breaker Buttons
+            document.querySelectorAll('.breaker-btn').forEach(btn => {
+                btn.addEventListener('click', () => toggleBreaker(btn.getAttribute('data-breaker')));
+            });
+
+            // UI: Panel Door Toggle
+            const doorBtn = document.getElementById('btn-door');
+            doorBtn.addEventListener('click', () => {
+                sim.doorOpen = !sim.doorOpen;
+                doorBtn.querySelector('span:last-child').textContent = `Door: ${sim.doorOpen ? 'OPEN' : 'CLOSED'}`;
+                showInspector('door');
+            });
+
+            // UI: Electron Flow Toggle
+            const flowBtn = document.getElementById('btn-flow');
+            flowBtn.addEventListener('click', () => {
+                sim.showFlow = !sim.showFlow;
+                flowBtn.querySelector('span:last-child').textContent = `Electron Flow: ${sim.showFlow ? 'ON' : 'OFF'}`;
+                flowBtn.classList.toggle('opacity-60', !sim.showFlow);
+            });
+
+            // UI: ELCB Test Button
+            document.getElementById('btn-rcd-test').addEventListener('click', triggerElcbTest);
+
+            // UI: Socket Load Slider
+            const slider = document.getElementById('load-slider');
+            const loadVal = document.getElementById('load-val');
+            slider.addEventListener('input', () => {
+                sim.socketLoadAmps = parseInt(slider.value, 10);
+                loadVal.textContent = `${sim.socketLoadAmps} A`;
+                loadVal.className = `mono text-xs font-bold w-10 text-right ${sim.socketLoadAmps > 16 ? 'text-rose-400' : 'text-amber-400'}`;
+                recalculateElectricalState();
+            });
+
+            // UI: Camera Presets
+            const viewButtons = document.querySelectorAll('.view-btn');
+            viewButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const v = btn.getAttribute('data-view');
+                    if (v === 'full') {
+                        camState.desiredTheta = 0.28;
+                        camState.desiredPhi = 1.32;
+                        camState.desiredRadius = 6.2;
+                        camState.desiredTarget.set(0.2, 1.55, 0);
+                    } else if (v === 'panel') {
+                        camState.desiredTheta = 0.12;
+                        camState.desiredPhi = 1.45;
+                        camState.desiredRadius = 2.95;
+                        camState.desiredTarget.set(-0.75, 1.58, 0.05);
+                    } else if (v === 'loads') {
+                        camState.desiredTheta = -0.22;
+                        camState.desiredPhi = 1.42;
+                        camState.desiredRadius = 3.4;
+                        camState.desiredTarget.set(1.55, 1.55, 0);
+                    }
+
+                    viewButtons.forEach(b => {
+                        b.classList.remove('bg-amber-500', 'text-slate-950', 'font-semibold');
+                        b.classList.add('text-slate-300', 'font-medium');
+                    });
+                    btn.classList.remove('text-slate-300', 'font-medium');
+                    btn.classList.add('bg-amber-500', 'text-slate-950', 'font-semibold');
+                });
+            });
+        }
+
+        /**
+         * Handles Raycast Clicks on 3D Breakers, Door, Busbars, and Loads
+         */
+        function handleCanvasClick(clientX, clientY) {
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(interactiveMeshes, false);
+
+            if (hits.length > 0) {
+                const key = hits[0].object.userData.interactKey;
+                if (['main', 'elcb', 'c1', 'c2', 'c3'].includes(key)) {
+                    toggleBreaker(key);
+                } else if (key === 'elcb_test') {
+                    triggerElcbTest();
+                } else if (key === 'door') {
+                    sim.doorOpen = !sim.doorOpen;
+                    document.getElementById('btn-door').querySelector('span:last-child').textContent = `Door: ${sim.doorOpen ? 'OPEN' : 'CLOSED'}`;
+                    showInspector('door');
+                } else {
+                    showInspector(key);
+                }
+            }
+        }
+
+        /**
+         * Main Render & Physics Animation Loop
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const t = clock.getElapsedTime();
+
+            // 1. Smoothly animate Panel Enclosure Door Hinge
+            if (parts.doorPivot) {
+                const targetDoorAngle = sim.doorOpen ? -2.0 : 0.0;
+                parts.doorPivot.rotation.y += (targetDoorAngle - parts.doorPivot.rotation.y) * 0.12;
+            }
+
+            // 2. Spin Cooling Fan Motor when Circuit 2 is energized
+            const fanPowered = sim.breakers.main && sim.breakers.elcb && sim.breakers.c2;
+            if (parts.fanBlades && fanPowered) {
+                parts.fanBlades.rotation.z -= dt * 14.0;
+            }
+
+            // 3. Animate Electron Flow Particles along Live Conductors
+            parts.electrons.forEach(el => {
+                const isLive = sim.showFlow && el.activeFn();
+                el.mesh.visible = isLive;
+                if (isLive) {
+                    const pos = (t * 0.45 + el.offset) % 1;
+                    el.mesh.position.copy(el.curve.getPointAt(pos));
+                }
+            });
+
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        // Start simulation on window load
+        window.onload = function () {
+            init();
+            animate();
+        };
+    </script>
+</body>
+
+</html>

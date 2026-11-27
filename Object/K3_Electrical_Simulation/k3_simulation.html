@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Electrical K3 (OHS) Safety Simulator - Three.js</title>
+    <!-- Tailwind CSS for Industrial Safety HUD -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js Library (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #090d16;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+
+        /* Hazard stripe accent border */
+        .hazard-bar {
+            background: repeating-linear-gradient(-45deg,
+                    #facc15,
+                    #facc15 10px,
+                    #1e293b 10px,
+                    #1e293b 20px);
+        }
+    </style>
+</head>
+
+<body class="relative w-screen h-screen overflow-hidden text-slate-100">
+
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+    <!-- Top K3 Safety Status & Scenario Bar -->
+    <header
+        class="absolute top-3 left-3 right-3 flex flex-col lg:flex-row justify-between items-start lg:items-center pointer-events-none gap-2.5 z-10">
+        <!-- K3 Brand & Safety Score -->
+        <div
+            class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden pointer-events-auto">
+            <div class="hazard-bar h-1.5 w-full"></div>
+            <div class="px-4 py-2.5 flex items-center gap-3.5">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="safety-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">K3 Electrical Safety
+                            Trainer</h1>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Click 3D PPE, Panel, or Hazards • Drag to orbit •
+                        Scroll to zoom</p>
+                </div>
+                <div class="h-8 w-px bg-slate-800"></div>
+                <div class="text-right">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">K3 Readiness</div>
+                    <div id="k3-score" class="mono text-sm sm:text-base font-bold text-amber-400">20%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scenario Selector & Camera Views -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <!-- K3 Training Scenarios -->
+            <div
+                class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1.5 rounded-2xl shadow-xl flex items-center gap-1 flex-wrap">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400 px-2">Scenario:</span>
+                <button data-scenario="prep"
+                    class="scen-btn bg-amber-500 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-xl transition">1.
+                    PPE & LOTO</button>
+                <button data-scenario="water"
+                    class="scen-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">2.
+                    Wet Floor</button>
+                <button data-scenario="wire"
+                    class="scen-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">3.
+                    Damaged Cable</button>
+                <button data-scenario="overload"
+                    class="scen-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">4.
+                    Fire Hazard</button>
+            </div>
+
+            <!-- Camera Focus Presets -->
+            <div
+                class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1.5 rounded-2xl shadow-xl flex items-center gap-1">
+                <button data-cam="overview"
+                    class="cam-btn bg-sky-500 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-xl transition">Bay
+                    View</button>
+                <button data-cam="ppe"
+                    class="cam-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">PPE
+                    Rack</button>
+                <button data-cam="panel"
+                    class="cam-btn hover:bg-slate-800 text-slate-300 font-medium text-xs px-2.5 py-1.5 rounded-xl transition">Panel
+                    & LOTO</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Right-Side K3 Guidance & Hazard Feedback Card -->
+    <aside id="k3-card"
+        class="absolute top-28 sm:top-24 right-3 left-3 sm:left-auto sm:w-80 bg-slate-900/92 backdrop-blur-md border border-amber-500/50 p-3.5 rounded-2xl shadow-2xl pointer-events-auto z-10 transition-all">
+        <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="card-badge"
+                class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300">K3
+                SOP STEP 1</span>
+            <span id="card-code" class="mono text-[11px] text-slate-400">PUIL / NFPA 70E</span>
+        </div>
+        <h2 id="card-title" class="text-sm font-bold text-white">Equip PPE & Apply LOTO</h2>
+        <p id="card-desc" class="text-xs text-slate-300 mt-1 leading-relaxed">
+            Before touching any electrical panel: 1) Wear full Insulated PPE & step on the Rubber Dielectric Mat. 2)
+            Turn OFF Main Breaker. 3) Attach Red LOTO Padlock & Warning Tag.
+        </p>
+        <!-- Quick Action Button inside Guidance Card when applicable -->
+        <div id="card-action-wrap"
+            class="mt-2.5 pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+            <span id="card-status" class="mono text-[11px] text-amber-400">Status: Pending Safety Check</span>
+            <button id="btn-test-touch"
+                class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow transition active:scale-95">
+                ⚡ Test Panel Touch
+            </button>
+        </div>
+    </aside>
+
+    <!-- Bottom Interactive PPE & LOTO Control Deck -->
+    <footer class="absolute bottom-3 left-3 right-3 flex flex-col items-center pointer-events-none z-10">
+        <div
+            class="bg-slate-900/92 backdrop-blur-md border border-slate-700/80 p-3 rounded-2xl shadow-2xl pointer-events-auto w-full max-w-5xl flex flex-col gap-2.5">
+
+            <!-- Row 1: PPE Equipment Checklist (APD - Alat Pelindung Diri) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">APD / PPE:</span>
+
+                    <button data-ppe="helmet"
+                        class="ppe-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-xl transition active:scale-95 flex items-center gap-1.5">
+                        <span>🪖</span><span>Helmet</span><span class="ppe-check text-[10px] text-slate-400">OFF</span>
+                    </button>
+
+                    <button data-ppe="goggles"
+                        class="ppe-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-xl transition active:scale-95 flex items-center gap-1.5">
+                        <span>🥽</span><span>Arc Goggles</span><span
+                            class="ppe-check text-[10px] text-slate-400">OFF</span>
+                    </button>
+
+                    <button data-ppe="gloves"
+                        class="ppe-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-xl transition active:scale-95 flex items-center gap-1.5">
+                        <span>🧤</span><span>1000V Gloves</span><span
+                            class="ppe-check text-[10px] text-slate-400">OFF</span>
+                    </button>
+
+                    <button data-ppe="boots"
+                        class="ppe-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-xl transition active:scale-95 flex items-center gap-1.5">
+                        <span>🥾</span><span>Safety Boots</span><span
+                            class="ppe-check text-[10px] text-slate-400">OFF</span>
+                    </button>
+
+                    <button data-ppe="mat"
+                        class="ppe-btn bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-xl transition active:scale-95 flex items-center gap-1.5">
+                        <span>🟫</span><span>Rubber Mat</span><span
+                            class="ppe-check text-[10px] text-slate-400">OFF</span>
+                    </button>
+                </div>
+
+                <button id="btn-equip-all"
+                    class="bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/60 text-emerald-300 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95">
+                    ✓ Equip Full APD
+                </button>
+            </div>
+
+            <!-- Row 2: LOTO Isolation & Hazard Mitigation Controls -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <!-- 1. Main Power Switch -->
+                <button id="btn-power"
+                    class="bg-rose-600/25 border border-rose-500/70 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-rose-300">1. Main Isolator</span>
+                        <span id="pill-power"
+                            class="mono text-[10px] font-bold px-1.5 rounded bg-rose-500 text-white">LIVE 220V</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">⚡ Power Supply</span>
+                </button>
+
+                <!-- 2. LOTO Padlock & Danger Tag -->
+                <button id="btn-loto"
+                    class="bg-slate-800/90 border border-slate-700 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-amber-300">2. LOTO Lockout</span>
+                        <span id="pill-loto"
+                            class="mono text-[10px] font-bold px-1.5 rounded bg-slate-600 text-white">UNLOCKED</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">🔒 Padlock & Tag</span>
+                </button>
+
+                <!-- 3. Voltage Tester Verification -->
+                <button id="btn-verify"
+                    class="bg-slate-800/90 border border-slate-700 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-sky-300">3. Zero-Volt Check</span>
+                        <span id="pill-verify"
+                            class="mono text-[10px] font-bold px-1.5 rounded bg-slate-600 text-white">UNCHECKED</span>
+                    </div>
+                    <span class="text-xs font-semibold mt-0.5">📟 Test Pen / Meter</span>
+                </button>
+
+                <!-- 4. Active Hazard Mitigation Button -->
+                <button id="btn-fix-hazard"
+                    class="bg-slate-800/90 border border-slate-700 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="text-[10px] font-bold uppercase text-emerald-300">4. Area Safety</span>
+                        <span id="pill-hazard"
+                            class="mono text-[10px] font-bold px-1.5 rounded bg-emerald-600 text-white">CLEAR</span>
+                    </div>
+                    <span id="label-hazard" class="text-xs font-semibold mt-0.5">🧯 APAR CO2 Ready</span>
+                </button>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Global Three.js & K3 Safety Training State
+         */
+        let scene, camera, renderer, clock;
+        let raycaster, mouse;
+        let interactiveObjects = [];
+
+        // Comprehensive K3 Simulation State
+        const k3 = {
+            scenario: 'prep', // 'prep' | 'water' | 'wire' | 'overload'
+            ppe: {
+                helmet: false,
+                goggles: false,
+                gloves: false,
+                boots: false,
+                mat: false
+            },
+            panelLive: true,      // True = 220V energized; False = Isolated OFF
+            lotoLocked: false,    // True = Padlock & Tag applied on OFF switch
+            zeroVoltVerified: false,
+            hazards: {
+                waterPuddle: false,
+                frayedCable: false,
+                fireActive: false
+            },
+            shockFlashTimer: 0,
+            sparkTimer: 0
+        };
+
+        // References to 3D Meshes & Animated Groups
+        const meshes = {
+            // Technician Mannequin Equipped PPE
+            techHelmet: null,
+            techGoggles: null,
+            techLeftGlove: null,
+            techRightGlove: null,
+            techLeftBoot: null,
+            techRightBoot: null,
+            techBodyGroup: null,
+            // PPE Rack Items (disappear from rack when worn!)
+            rackHelmet: null,
+            rackGoggles: null,
+            rackGloves: null,
+            rackBoots: null,
+            dielectricMat: null,
+            // Panel & LOTO Hardware
+            breakerLever: null,
+            lotoGroup: null,
+            panelBeaconMat: null,
+            // Hazards & Extinguisher
+            waterMesh: null,
+            cableJacketGood: null,
+            cableCopperExposed: null,
+            fireGroup: null,
+            sparkParticles: [],
+            shockLight: null
+        };
+
+        // Smooth Orbit Camera Controller State
+        const camState = {
+            theta: 0.42,
+            phi: 1.24,
+            radius: 6.8,
+            target: new THREE.Vector3(0, 1.35, 0),
+            desiredTheta: 0.42,
+            desiredPhi: 1.24,
+            desiredRadius: 6.8,
+            desiredTarget: new THREE.Vector3(0, 1.35, 0),
+            isDragging: false,
+            prevMouse: { x: 0, y: 0 },
+            pinchDist: 0
+        };
+
+        /**
+         * Helper: Creates a shadow-casting box with optional 3D click target key
+         */
+        function makeBox(w, h, d, material, clickKey = null) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            if (clickKey) {
+                mesh.userData.clickKey = clickKey;
+                interactiveObjects.push(mesh);
+            }
+            return mesh;
+        }
+
+        /**
+         * Helper: Generates high-contrast K3 Industrial Signage & Tag Textures
+         */
+        function createSignTexture(title, subtitle, bg = '#facc15', fg = '#0f172a', border = '#0f172a') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 512, 256);
+
+            ctx.strokeStyle = border;
+            ctx.lineWidth = 14;
+            ctx.strokeRect(10, 10, 492, 236);
+
+            ctx.fillStyle = fg;
+            ctx.font = '800 50px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(title, 256, subtitle ? 96 : 128);
+
+            if (subtitle) {
+                ctx.font = '700 30px JetBrains Mono, monospace';
+                ctx.fillText(subtitle, 256, 168);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        /**
+         * Initialize Three.js Scene, Lighting, and K3 Safety Training Bay
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090d16);
+            scene.fog = new THREE.FogExp2(0x090d16, 0.032);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            setupLights();
+            buildWorkshopBay();
+            buildPPERackAndDielectricMat();
+            buildElectricalPanelAndLOTO();
+            buildTechnicianAvatar();
+            buildHazardsAndExtinguisher();
+
+            clock = new THREE.Clock();
+            setupEvents();
+            syncUIAndScene();
+        }
+
+        /**
+         * Configures Industrial Workshop & Warning Lighting
+         */
+        function setupLights() {
+            const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 0.72);
+            scene.add(hemi);
+
+            const mainLight = new THREE.DirectionalLight(0xffffff, 1.15);
+            mainLight.position.set(4.5, 8, 5.5);
+            mainLight.castShadow = true;
+            mainLight.shadow.mapSize.width = 2048;
+            mainLight.shadow.mapSize.height = 2048;
+            mainLight.shadow.camera.near = 0.5;
+            mainLight.shadow.camera.far = 22;
+            const d = 5.0;
+            mainLight.shadow.camera.left = -d;
+            mainLight.shadow.camera.right = d;
+            mainLight.shadow.camera.top = d;
+            mainLight.shadow.camera.bottom = -d;
+            mainLight.shadow.bias = -0.0005;
+            scene.add(mainLight);
+
+            // Dynamic Electric Arc / Shock Flash Light
+            meshes.shockLight = new THREE.PointLight(0x38bdf8, 0, 6);
+            meshes.shockLight.position.set(0.35, 1.5, 0.4);
+            scene.add(meshes.shockLight);
+        }
+
+        /**
+         * Builds the K3 Training Bay Floor, Hazard Boundary Markings, Safety Posters & Barriers
+         */
+        function buildWorkshopBay() {
+            // Concrete Workshop Floor
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(28, 28),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Yellow/Black K3 Restricted High-Voltage Zone Perimeter on Floor
+            const zoneMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 });
+            const frontTape = makeBox(3.4, 0.006, 0.08, zoneMat);
+            frontTape.position.set(0.3, 0.003, 1.35);
+            scene.add(frontTape);
+
+            const leftTape = makeBox(0.08, 0.006, 1.8, zoneMat);
+            leftTape.position.set(-1.36, 0.003, 0.45);
+            scene.add(leftTape);
+
+            const rightTape = makeBox(0.08, 0.006, 1.8, zoneMat);
+            rightTape.position.set(1.96, 0.003, 0.45);
+            scene.add(rightTape);
+
+            // Back Training Wall
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+            const backWall = makeBox(6.2, 3.3, 0.16, wallMat);
+            backWall.position.set(0, 1.65, -0.55);
+            scene.add(backWall);
+
+            // K3 Safety Poster 1: "UTAMAKAN KESELAMATAN (K3)"
+            const k3PosterTex = createSignTexture('UTAMAKAN K3', 'SAFETY FIRST • ZERO ACCIDENT', '#facc15', '#0f172a');
+            const poster1 = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.35, 0.68),
+                new THREE.MeshBasicMaterial({ map: k3PosterTex })
+            );
+            poster1.position.set(-1.85, 2.55, -0.46);
+            scene.add(poster1);
+
+            // K3 Safety Poster 2: "BAHAYA TEGANGAN TINGGI 220V/380V"
+            const dangerTex = createSignTexture('⚡ AWAS BAHAYA', 'TEGANGAN LISTRIK 220V', '#dc2626', '#ffffff', '#facc15');
+            const poster2 = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.35, 0.68),
+                new THREE.MeshBasicMaterial({ map: dangerTex })
+            );
+            poster2.position.set(0.35, 2.68, -0.46);
+            scene.add(poster2);
+
+            // Safety Stanchion Posts & Chain at Zone Entrance
+            const postMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+            [-1.36, 1.96].forEach(px => {
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.05, 16), baseMat);
+                base.position.set(px, 0.025, 1.35);
+                scene.add(base);
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.92, 12), postMat);
+                pole.position.set(px, 0.46, 1.35);
+                pole.castShadow = true;
+                scene.add(pole);
+            });
+        }
+
+        /**
+         * Builds the Left-Side K3 PPE (APD) Storage Rack & Floor Dielectric Rubber Mat
+         */
+        function buildPPERackAndDielectricMat() {
+            const rackGroup = new THREE.Group();
+            rackGroup.position.set(-1.85, 0, -0.15);
+            scene.add(rackGroup);
+
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4, metalness: 0.6 });
+            const shelfWood = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+
+            // Rack Frame
+            [[-0.55, -0.22], [0.55, -0.22], [-0.55, 0.22], [0.55, 0.22]].forEach(([x, z]) => {
+                const post = makeBox(0.04, 1.95, 0.04, steelMat);
+                post.position.set(x, 0.975, z);
+                rackGroup.add(post);
+            });
+
+            [0.35, 1.05, 1.75].forEach(y => {
+                const shelf = makeBox(1.14, 0.03, 0.48, shelfWood);
+                shelf.position.set(0, y, 0);
+                rackGroup.add(shelf);
+            });
+
+            // 1. Insulated Safety Helmet on Top Shelf (Clickable)
+            const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 });
+            meshes.rackHelmet = new THREE.Group();
+            meshes.rackHelmet.position.set(-0.25, 1.85, 0);
+            const hDome = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), helmetMat);
+            hDome.userData.clickKey = 'ppe_helmet';
+            interactiveObjects.push(hDome);
+            const hBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 16), helmetMat);
+            hBrim.userData.clickKey = 'ppe_helmet';
+            interactiveObjects.push(hBrim);
+            meshes.rackHelmet.add(hDome, hBrim);
+            rackGroup.add(meshes.rackHelmet);
+
+            // 2. Arc-Flash Safety Goggles on Top Shelf (Clickable)
+            const goggleMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.3 });
+            meshes.rackGoggles = makeBox(0.22, 0.08, 0.09, goggleMat, 'ppe_goggles');
+            meshes.rackGoggles.position.set(0.25, 1.81, 0);
+            rackGroup.add(meshes.rackGoggles);
+
+            // 3. 1000V Class-0 Rubber Insulated Gloves on Middle Shelf (Clickable)
+            const gloveMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.55 });
+            meshes.rackGloves = new THREE.Group();
+            meshes.rackGloves.position.set(0, 1.11, 0);
+            [-0.14, 0.14].forEach(gx => {
+                const g = makeBox(0.13, 0.06, 0.28, gloveMat, 'ppe_gloves');
+                g.position.x = gx;
+                meshes.rackGloves.add(g);
+            });
+            rackGroup.add(meshes.rackGloves);
+
+            // 4. Dielectric Safety Boots on Bottom Shelf (Clickable)
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+            const toeCapMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+            meshes.rackBoots = new THREE.Group();
+            meshes.rackBoots.position.set(0, 0.48, 0);
+            [-0.15, 0.15].forEach(bx => {
+                const boot = makeBox(0.14, 0.22, 0.26, bootMat, 'ppe_boots');
+                boot.position.x = bx;
+                const sole = makeBox(0.15, 0.04, 0.27, toeCapMat, 'ppe_boots');
+                sole.position.set(bx, -0.10, 0);
+                meshes.rackBoots.add(boot, sole);
+            });
+            rackGroup.add(meshes.rackBoots);
+
+            // 5. High-Voltage Rubber Dielectric Floor Mat in Front of Panel (Clickable)
+            const matTex = createSignTexture('1000V INSULATING MAT', 'STAND HERE DURING WORK', '#451a03', '#fbbf24', '#f59e0b');
+            meshes.dielectricMat = new THREE.Mesh(
+                new THREE.BoxGeometry(1.35, 0.025, 0.95),
+                new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.85 })
+            );
+            meshes.dielectricMat.position.set(0.35, 0.012, 0.48);
+            meshes.dielectricMat.receiveShadow = true;
+            meshes.dielectricMat.visible = false; // Appears when equipped!
+            meshes.dielectricMat.userData.clickKey = 'ppe_mat';
+            interactiveObjects.push(meshes.dielectricMat);
+            scene.add(meshes.dielectricMat);
+        }
+
+        /**
+         * Builds the Industrial Main Switchboard Panel with LOTO Hasp, Padlock & Danger Tag
+         */
+        function buildElectricalPanelAndLOTO() {
+            const panelGroup = new THREE.Group();
+            panelGroup.position.set(0.35, 1.48, -0.36);
+            scene.add(panelGroup);
+
+            const cabinetMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.4 });
+            const innerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+
+            // Open Panel Enclosure
+            const back = makeBox(1.15, 1.45, 0.22, cabinetMat, 'panel_touch');
+            panelGroup.add(back);
+
+            const recess = makeBox(0.96, 1.24, 0.04, innerMat, 'panel_touch');
+            recess.position.z = 0.10;
+            panelGroup.add(recess);
+
+            // Exposed Copper Busbars inside Panel (Dangerous when LIVE!)
+            const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.85 });
+            [-0.22, 0, 0.22].forEach(bx => {
+                const bar = makeBox(0.045, 0.65, 0.025, copperMat, 'panel_touch');
+                bar.position.set(bx, 0.18, 0.13);
+                panelGroup.add(bar);
+            });
+
+            // Main Rotary / Lever Isolator Switch at Bottom of Panel
+            const switchHousing = makeBox(0.36, 0.34, 0.12, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 'toggle_power');
+            switchHousing.position.set(0, -0.36, 0.16);
+            panelGroup.add(switchHousing);
+
+            // Animated Isolator Handle (UP = LIVE, DOWN = ISOLATED OFF)
+            meshes.breakerLever = new THREE.Group();
+            meshes.breakerLever.position.set(0, -0.36, 0.22);
+            meshes.breakerLever.rotation.x = -0.55; // Start LIVE (UP)
+            panelGroup.add(meshes.breakerLever);
+
+            const handleBar = makeBox(0.22, 0.045, 0.12, new THREE.MeshStandardMaterial({ color: 0xdc2626 }), 'toggle_power');
+            handleBar.position.z = 0.05;
+            meshes.breakerLever.add(handleBar);
+
+            // --- LOTO (Lockout / Tagout) Padlock & Red "DO NOT OPERATE" Tag ---
+            meshes.lotoGroup = new THREE.Group();
+            meshes.lotoGroup.position.set(0.08, -0.44, 0.28);
+            meshes.lotoGroup.visible = false;
+            panelGroup.add(meshes.lotoGroup);
+
+            // Red Safety Padlock Body
+            const padlock = makeBox(0.09, 0.11, 0.04, new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }), 'toggle_loto');
+            meshes.lotoGroup.add(padlock);
+
+            // Steel Shackle
+            const shackle = new THREE.Mesh(
+                new THREE.TorusGeometry(0.032, 0.008, 8, 16, Math.PI),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 })
+            );
+            shackle.position.y = 0.055;
+            meshes.lotoGroup.add(shackle);
+
+            // Hanging LOTO Warning Tag
+            const tagTex = createSignTexture('DANGER', 'DO NOT OPERATE', '#dc2626', '#ffffff', '#ffffff');
+            const tag = new THREE.Mesh(
+                new THREE.BoxGeometry(0.16, 0.26, 0.008),
+                new THREE.MeshBasicMaterial({ map: tagTex })
+            );
+            tag.position.set(0.04, -0.20, 0.01);
+            tag.rotation.z = -0.08;
+            tag.userData.clickKey = 'toggle_loto';
+            interactiveObjects.push(tag);
+            meshes.lotoGroup.add(tag);
+
+            // Top Panel Status Beacon Light (Red = LIVE, Green = ISOLATED)
+            meshes.panelBeaconMat = new THREE.MeshStandardMaterial({
+                color: 0xef4444,
+                emissive: 0xef4444,
+                emissiveIntensity: 1.6
+            });
+            const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.11, 16), meshes.panelBeaconMat);
+            beacon.position.set(0, 0.78, 0);
+            panelGroup.add(beacon);
+        }
+
+        /**
+         * Builds the Technician Trainee Avatar standing at the Panel so PPE changes are visually clear!
+         */
+        function buildTechnicianAvatar() {
+            meshes.techBodyGroup = new THREE.Group();
+            meshes.techBodyGroup.position.set(-0.38, 0, 0.55);
+            meshes.techBodyGroup.rotation.y = 0.55; // Facing the electrical panel
+            scene.add(meshes.techBodyGroup);
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+            const uniformMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 }); // Blue technician shirt
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+
+            // Legs
+            [-0.11, 0.11].forEach(lx => {
+                const leg = makeBox(0.16, 0.78, 0.18, pantsMat);
+                leg.position.set(lx, 0.39, 0);
+                meshes.techBodyGroup.add(leg);
+            });
+
+            // Safety Boots (Toggleable visibility)
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+            const yellowTrim = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+            meshes.techLeftBoot = makeBox(0.18, 0.18, 0.24, bootMat);
+            meshes.techLeftBoot.position.set(-0.11, 0.09, 0.03);
+            meshes.techLeftBoot.visible = false;
+            meshes.techBodyGroup.add(meshes.techLeftBoot);
+
+            meshes.techRightBoot = makeBox(0.18, 0.18, 0.24, bootMat);
+            meshes.techRightBoot.position.set(0.11, 0.09, 0.03);
+            meshes.techRightBoot.visible = false;
+            meshes.techBodyGroup.add(meshes.techRightBoot);
+
+            // Torso with High-Vis Reflective Stripes
+            const torso = makeBox(0.46, 0.62, 0.26, uniformMat);
+            torso.position.set(0, 1.09, 0);
+            meshes.techBodyGroup.add(torso);
+
+            const stripe1 = makeBox(0.47, 0.05, 0.27, yellowTrim);
+            stripe1.position.set(0, 0.96, 0);
+            meshes.techBodyGroup.add(stripe1);
+
+            const stripe2 = makeBox(0.47, 0.05, 0.27, yellowTrim);
+            stripe2.position.set(0, 1.16, 0);
+            meshes.techBodyGroup.add(stripe2);
+
+            // Head
+            const head = makeBox(0.32, 0.32, 0.32, skinMat);
+            head.position.set(0, 1.58, 0);
+            meshes.techBodyGroup.add(head);
+
+            // Equipped Yellow Safety Helmet
+            const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 });
+            meshes.techHelmet = new THREE.Group();
+            meshes.techHelmet.position.set(0, 1.72, 0);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), helmetMat);
+            const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.025, 16), helmetMat);
+            meshes.techHelmet.add(dome, brim);
+            meshes.techHelmet.visible = false;
+            meshes.techBodyGroup.add(meshes.techHelmet);
+
+            // Equipped Arc-Flash Goggles
+            const goggleMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.4 });
+            meshes.techGoggles = makeBox(0.34, 0.09, 0.06, goggleMat);
+            meshes.techGoggles.position.set(0, 1.60, 0.16);
+            meshes.techGoggles.visible = false;
+            meshes.techBodyGroup.add(meshes.techGoggles);
+
+            // Arms & 1000V Insulated Orange Gloves
+            const gloveMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5 });
+
+            const leftArm = makeBox(0.14, 0.54, 0.14, skinMat);
+            leftArm.position.set(-0.31, 1.12, 0.08);
+            leftArm.rotation.x = -0.35;
+            meshes.techBodyGroup.add(leftArm);
+
+            meshes.techLeftGlove = makeBox(0.16, 0.28, 0.16, gloveMat);
+            meshes.techLeftGlove.position.set(-0.31, 0.96, 0.18);
+            meshes.techLeftGlove.rotation.x = -0.35;
+            meshes.techLeftGlove.visible = false;
+            meshes.techBodyGroup.add(meshes.techLeftGlove);
+
+            // Right arm reaching toward the panel
+            const rightArm = makeBox(0.14, 0.54, 0.14, skinMat);
+            rightArm.position.set(0.31, 1.18, 0.18);
+            rightArm.rotation.x = -0.85;
+            meshes.techBodyGroup.add(rightArm);
+
+            meshes.techRightGlove = makeBox(0.16, 0.28, 0.16, gloveMat);
+            meshes.techRightGlove.position.set(0.31, 1.08, 0.34);
+            meshes.techRightGlove.rotation.x = -0.85;
+            meshes.techRightGlove.visible = false;
+            meshes.techBodyGroup.add(meshes.techRightGlove);
+        }
+
+        /**
+         * Builds Right-Side APAR (CO2 Fire Extinguisher), Floor Cable, Water Spill & Electrical Fire Effects
+         */
+        function buildHazardsAndExtinguisher() {
+            // 1. APAR CO2 Fire Extinguisher Stand on Right Side
+            const aparGroup = new THREE.Group();
+            aparGroup.position.set(1.58, 0, -0.15);
+            scene.add(aparGroup);
+
+            const redTankMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.3 });
+            const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.68, 20), redTankMat);
+            tank.position.y = 0.36;
+            tank.castShadow = true;
+            tank.userData.clickKey = 'fix_hazard';
+            interactiveObjects.push(tank);
+            aparGroup.add(tank);
+
+            // CO2 Horn Nozzle
+            const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 12), nozzleMat);
+            horn.position.set(0.14, 0.52, 0.08);
+            horn.rotation.z = -0.4;
+            aparGroup.add(horn);
+
+            // 2. Conductive Water Puddle Hazard (Scenario 2)
+            const waterMat = new THREE.MeshStandardMaterial({
+                color: 0x0ea5e9,
+                transparent: true,
+                opacity: 0.78,
+                roughness: 0.1,
+                metalness: 0.2
+            });
+            meshes.waterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.58, 0.012, 24), waterMat);
+            meshes.waterMesh.scale.set(1.3, 1, 0.85);
+            meshes.waterMesh.position.set(0.15, 0.006, 0.55);
+            meshes.waterMesh.visible = false;
+            meshes.waterMesh.userData.clickKey = 'fix_hazard';
+            interactiveObjects.push(meshes.waterMesh);
+            scene.add(meshes.waterMesh);
+
+            // 3. Floor Power Cable (Good vs Frayed Exposed Copper in Scenario 3)
+            const cableCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.65, 0.85, -0.25),
+                new THREE.Vector3(0.85, 0.03, 0.15),
+                new THREE.Vector3(1.25, 0.03, 0.65)
+            ]);
+            meshes.cableJacketGood = new THREE.Mesh(
+                new THREE.TubeGeometry(cableCurve, 20, 0.024, 8, false),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+            );
+            scene.add(meshes.cableJacketGood);
+
+            meshes.cableCopperExposed = new THREE.Mesh(
+                new THREE.SphereGeometry(0.055, 12, 12),
+                new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.8 })
+            );
+            meshes.cableCopperExposed.position.set(0.85, 0.04, 0.15);
+            meshes.cableCopperExposed.visible = false;
+            meshes.cableCopperExposed.userData.clickKey = 'fix_hazard';
+            interactiveObjects.push(meshes.cableCopperExposed);
+            scene.add(meshes.cableCopperExposed);
+
+            // 4. Electrical Fire & Arc Spark Group (Scenario 4)
+            meshes.fireGroup = new THREE.Group();
+            meshes.fireGroup.position.set(0.35, 1.65, -0.18);
+            meshes.fireGroup.visible = false;
+            scene.add(meshes.fireGroup);
+
+            const flameColors = [0xef4444, 0xf97316, 0xfacc15];
+            for (let i = 0; i < 8; i++) {
+                const fMat = new THREE.MeshBasicMaterial({
+                    color: flameColors[i % 3],
+                    transparent: true,
+                    opacity: 0.85
+                });
+                const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 8), fMat);
+                flame.position.set((Math.random() - 0.5) * 0.45, (Math.random() - 0.5) * 0.2, 0);
+                flame.userData = { phase: i * 1.1 };
+                flame.userData.clickKey = 'fix_hazard';
+                interactiveObjects.push(flame);
+                meshes.fireGroup.add(flame);
+                meshes.sparkParticles.push(flame);
+            }
+        }
+
+        /**
+         * Loads a K3 Training Scenario
+         */
+        function setScenario(scenKey) {
+            k3.scenario = scenKey;
+            k3.hazards.waterPuddle = (scenKey === 'water');
+            k3.hazards.frayedCable = (scenKey === 'wire');
+            k3.hazards.fireActive = (scenKey === 'overload');
+
+            if (scenKey === 'overload') {
+                k3.panelLive = true;
+                k3.lotoLocked = false;
+                k3.zeroVoltVerified = false;
+            }
+
+            syncUIAndScene();
+        }
+
+        /**
+         * Evaluates K3 Safety Rules when User Clicks "Test Panel Touch"
+         */
+        function evaluatePanelTouchTest() {
+            const { helmet, goggles, gloves, boots, mat } = k3.ppe;
+            const fullPPE = helmet && goggles && gloves && boots && mat;
+
+            // Check environmental hazards first
+            if (k3.hazards.fireActive) {
+                triggerShockFeedback('🔥 DANGER! Electrical fire active! Never touch panel or use water—isolate power and use the CO2 APAR extinguisher!');
+                return;
+            }
+            if (k3.hazards.waterPuddle) {
+                triggerShockFeedback('⚡ ELECTROCUTION HAZARD! Standing water conducts electricity! Mop/clear the wet floor and stand on the Rubber Dielectric Mat first.');
+                return;
+            }
+            if (k3.hazards.frayedCable) {
+                triggerShockFeedback('⚡ SHORT CIRCUIT HAZARD! Exposed copper cable on floor! Isolate power and repair/insulate the damaged cable first.');
+                return;
+            }
+
+            // Check Electrical Isolation & LOTO
+            if (k3.panelLive) {
+                if (!fullPPE) {
+                    triggerShockFeedback('💀 CRITICAL K3 VIOLATION! You touched a LIVE 220V busbar without full Insulated PPE & LOTO! Turn OFF Main Isolator first.');
+                } else {
+                    triggerShockFeedback('⚠️ UNSAFE PROCEDURE! Even with 1000V PPE, K3 SOP requires turning OFF the Main Isolator, applying LOTO, and verifying Zero-Volt before maintenance.');
+                }
+                return;
+            }
+
+            if (!k3.lotoLocked) {
+                updateGuidanceCard(
+                    'LOTO MISSING',
+                    'SOP Violation',
+                    'Apply LOTO Lockout & Tag!',
+                    'Power is OFF, but without a Red LOTO Padlock & Tag, another worker could accidentally re-energize the circuit while your hands are inside!',
+                    'Status: Unsafe (No LOTO)',
+                    'amber'
+                );
+                return;
+            }
+
+            if (!k3.zeroVoltVerified) {
+                updateGuidanceCard(
+                    'VERIFY ZERO VOLT',
+                    'Test Before Touch',
+                    'Verify with Voltage Tester!',
+                    'Always follow "Test-Before-Touch": click "Test Pen / Meter" to confirm 0V on the busbars before touching conductors.',
+                    'Status: Verify 0V Required',
+                    'amber'
+                );
+                return;
+            }
+
+            if (!fullPPE) {
+                updateGuidanceCard(
+                    'INCOMPLETE APD',
+                    'PPE Check',
+                    'Equip All 5 PPE Items!',
+                    'LOTO is locked, but you are missing required APD (Helmet, Goggles, 1000V Gloves, Safety Boots, or Rubber Mat). Equip all 5 items!',
+                    'Status: Missing PPE',
+                    'amber'
+                );
+                return;
+            }
+
+            // 100% K3 Compliant!
+            updateGuidanceCard(
+                'K3 CERTIFIED SAFE ✓',
+                '100% COMPLIANT',
+                'Safe to Perform Maintenance!',
+                'Excellent work! All hazards cleared, full APD equipped, Main Isolator OFF, LOTO Padlock & Tag secured, and Zero-Voltage verified.',
+                'Status: SAFE TO WORK (0V)',
+                'emerald'
+            );
+        }
+
+        /**
+         * Visual & UI Alert when a K3 Safety Violation occurs
+         */
+        function triggerShockFeedback(message) {
+            k3.shockFlashTimer = 0.65;
+            updateGuidanceCard(
+                'K3 ACCIDENT ALERT!',
+                'DANGER',
+                'Unsafe Electrical Condition!',
+                message,
+                'Status: HAZARD DETECTED',
+                'rose'
+            );
+        }
+
+        /**
+         * Updates the Right-Side K3 Guidance Card styling & text
+         */
+        function updateGuidanceCard(badge, code, title, desc, statusText, tone = 'amber') {
+            const card = document.getElementById('k3-card');
+            const badgeEl = document.getElementById('card-badge');
+            const statusEl = document.getElementById('card-status');
+
+            card.className = `absolute top-28 sm:top-24 right-3 left-3 sm:left-auto sm:w-80 bg-slate-900/92 backdrop-blur-md border p-3.5 rounded-2xl shadow-2xl pointer-events-auto z-10 transition-all border-${tone}-500/70`;
+            badgeEl.className = `text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-${tone}-500/20 text-${tone}-300`;
+            statusEl.className = `mono text-[11px] text-${tone}-400`;
+
+            badgeEl.textContent = badge;
+            document.getElementById('card-code').textContent = code;
+            document.getElementById('card-title').textContent = title;
+            document.getElementById('card-desc').textContent = desc;
+            statusEl.textContent = statusText;
+        }
+
+        /**
+         * Synchronizes 3D Scene Visibility, Materials, Readiness Score & HUD Buttons
+         */
+        function syncUIAndScene() {
+            // 1. Update 3D PPE on Technician & Rack
+            meshes.techHelmet.visible = k3.ppe.helmet;
+            meshes.rackHelmet.visible = !k3.ppe.helmet;
+
+            meshes.techGoggles.visible = k3.ppe.goggles;
+            meshes.rackGoggles.visible = !k3.ppe.goggles;
+
+            meshes.techLeftGlove.visible = k3.ppe.gloves;
+            meshes.techRightGlove.visible = k3.ppe.gloves;
+            meshes.rackGloves.visible = !k3.ppe.gloves;
+
+            meshes.techLeftBoot.visible = k3.ppe.boots;
+            meshes.techRightBoot.visible = k3.ppe.boots;
+            meshes.rackBoots.visible = !k3.ppe.boots;
+
+            meshes.dielectricMat.visible = k3.ppe.mat;
+
+            // Update PPE HUD buttons
+            document.querySelectorAll('.ppe-btn').forEach(btn => {
+                const key = btn.getAttribute('data-ppe');
+                const active = k3.ppe[key];
+                const check = btn.querySelector('.ppe-check');
+                if (active) {
+                    btn.classList.remove('bg-slate-800', 'border-slate-600', 'text-slate-200');
+                    btn.classList.add('bg-emerald-600/30', 'border-emerald-400', 'text-white');
+                    check.textContent = 'ON';
+                    check.className = 'ppe-check text-[10px] font-bold text-emerald-300';
+                } else {
+                    btn.classList.remove('bg-emerald-600/30', 'border-emerald-400', 'text-white');
+                    btn.classList.add('bg-slate-800', 'border-slate-600', 'text-slate-200');
+                    check.textContent = 'OFF';
+                    check.className = 'ppe-check text-[10px] text-slate-400';
+                }
+            });
+
+            // 2. Update Panel Isolator Lever, Beacon & LOTO
+            meshes.breakerLever.rotation.x = k3.panelLive ? -0.55 : 0.55;
+            meshes.lotoGroup.visible = k3.lotoLocked;
+
+            const beaconColor = k3.panelLive ? 0xef4444 : 0x10b981;
+            meshes.panelBeaconMat.color.setHex(beaconColor);
+            meshes.panelBeaconMat.emissive.setHex(beaconColor);
+
+            // Power Button HUD
+            const btnPower = document.getElementById('btn-power');
+            const pillPower = document.getElementById('pill-power');
+            if (k3.panelLive) {
+                btnPower.className = 'bg-rose-600/25 border border-rose-500/70 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillPower.className = 'mono text-[10px] font-bold px-1.5 rounded bg-rose-500 text-white';
+                pillPower.textContent = 'LIVE 220V';
+            } else {
+                btnPower.className = 'bg-emerald-600/25 border border-emerald-500/70 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillPower.className = 'mono text-[10px] font-bold px-1.5 rounded bg-emerald-500 text-slate-950';
+                pillPower.textContent = 'OFF (0V)';
+            }
+
+            // LOTO Button HUD
+            const btnLoto = document.getElementById('btn-loto');
+            const pillLoto = document.getElementById('pill-loto');
+            if (k3.lotoLocked) {
+                btnLoto.className = 'bg-amber-500/25 border border-amber-400 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillLoto.className = 'mono text-[10px] font-bold px-1.5 rounded bg-amber-400 text-slate-950';
+                pillLoto.textContent = 'LOCKED';
+            } else {
+                btnLoto.className = 'bg-slate-800/90 border border-slate-700 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillLoto.className = 'mono text-[10px] font-bold px-1.5 rounded bg-slate-600 text-white';
+                pillLoto.textContent = 'UNLOCKED';
+            }
+
+            // Zero-Volt Verify Button HUD
+            const btnVerify = document.getElementById('btn-verify');
+            const pillVerify = document.getElementById('pill-verify');
+            if (k3.zeroVoltVerified) {
+                btnVerify.className = 'bg-sky-500/25 border border-sky-400 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillVerify.className = 'mono text-[10px] font-bold px-1.5 rounded bg-sky-400 text-slate-950';
+                pillVerify.textContent = '0.0V OK';
+            } else {
+                btnVerify.className = 'bg-slate-800/90 border border-slate-700 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillVerify.className = 'mono text-[10px] font-bold px-1.5 rounded bg-slate-600 text-white';
+                pillVerify.textContent = 'UNCHECKED';
+            }
+
+            // 3. Update Active Hazards & Mitigation Button
+            meshes.waterMesh.visible = k3.hazards.waterPuddle;
+            meshes.cableCopperExposed.visible = k3.hazards.frayedCable;
+            meshes.fireGroup.visible = k3.hazards.fireActive;
+
+            const btnHazard = document.getElementById('btn-fix-hazard');
+            const pillHazard = document.getElementById('pill-hazard');
+            const labelHazard = document.getElementById('label-hazard');
+
+            if (k3.hazards.fireActive) {
+                btnHazard.className = 'bg-rose-600/35 border border-rose-500 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start animate-pulse';
+                pillHazard.className = 'mono text-[10px] font-bold px-1.5 rounded bg-rose-500 text-white';
+                pillHazard.textContent = 'FIRE!';
+                labelHazard.textContent = '🧯 Use APAR CO2';
+            } else if (k3.hazards.waterPuddle) {
+                btnHazard.className = 'bg-sky-600/35 border border-sky-400 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillHazard.className = 'mono text-[10px] font-bold px-1.5 rounded bg-sky-400 text-slate-950';
+                pillHazard.textContent = 'WET FLOOR';
+                labelHazard.textContent = '🧹 Dry Floor Spill';
+            } else if (k3.hazards.frayedCable) {
+                btnHazard.className = 'bg-amber-600/35 border border-amber-400 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillHazard.className = 'mono text-[10px] font-bold px-1.5 rounded bg-amber-400 text-slate-950';
+                pillHazard.textContent = 'EXPOSED';
+                labelHazard.textContent = '🩹 Insulate Cable';
+            } else {
+                btnHazard.className = 'bg-slate-800/90 border border-slate-700 text-white p-2 rounded-xl transition active:scale-95 flex flex-col items-start';
+                pillHazard.className = 'mono text-[10px] font-bold px-1.5 rounded bg-emerald-600 text-white';
+                pillHazard.textContent = 'CLEAR';
+                labelHazard.textContent = '🧯 APAR CO2 Ready';
+            }
+
+            // 4. Calculate K3 Readiness Percentage (out of 100%)
+            let score = 0;
+            Object.values(k3.ppe).forEach(v => { if (v) score += 10; }); // 50% from 5 PPE items
+            if (!k3.panelLive) score += 15;
+            if (k3.lotoLocked) score += 15;
+            if (k3.zeroVoltVerified) score += 10;
+            if (!k3.hazards.waterPuddle && !k3.hazards.frayedCable && !k3.hazards.fireActive) score += 10;
+
+            const scoreEl = document.getElementById('k3-score');
+            scoreEl.textContent = `${score}%`;
+            scoreEl.className = `mono text-sm sm:text-base font-bold ${score === 100 ? 'text-emerald-400' : (score >= 50 ? 'text-amber-400' : 'text-rose-400')}`;
+
+            const dot = document.getElementById('safety-dot');
+            dot.className = `w-2.5 h-2.5 rounded-full ${score === 100 ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`;
+        }
+
+        /**
+         * Updates Smooth Orbit Camera
+         */
+        function updateCamera() {
+            camState.theta += (camState.desiredTheta - camState.theta) * 0.12;
+            camState.phi += (camState.desiredPhi - camState.phi) * 0.12;
+            camState.radius += (camState.desiredRadius - camState.radius) * 0.12;
+            camState.target.lerp(camState.desiredTarget, 0.12);
+
+            const { theta, phi, radius, target } = camState;
+            camera.position.x = target.x + radius * Math.sin(phi) * Math.sin(theta);
+            camera.position.y = target.y + radius * Math.cos(phi);
+            camera.position.z = target.z + radius * Math.sin(phi) * Math.cos(theta);
+            camera.lookAt(target);
+        }
+
+        /**
+         * Sets up Mouse/Touch Orbit, 3D Raycasting, and UI Controls
+         */
+        function setupEvents() {
+            const canvas = renderer.domElement;
+            let downPos = { x: 0, y: 0 };
+
+            canvas.addEventListener('mousedown', (e) => {
+                camState.isDragging = true;
+                camState.prevMouse = { x: e.clientX, y: e.clientY };
+                downPos = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!camState.isDragging) return;
+                const dx = e.clientX - camState.prevMouse.x;
+                const dy = e.clientY - camState.prevMouse.y;
+                camState.desiredTheta -= dx * 0.007;
+                camState.desiredPhi = Math.max(0.25, Math.min(Math.PI / 2 - 0.04, camState.desiredPhi - dy * 0.007));
+                camState.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mouseup', (e) => {
+                camState.isDragging = false;
+                if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 6 && e.target === canvas) {
+                    handle3DClick(e.clientX, e.clientY);
+                }
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camState.desiredRadius = Math.max(2.6, Math.min(11.5, camState.desiredRadius + e.deltaY * 0.005));
+            }, { passive: false });
+
+            // Touch Orbit & Tap
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    camState.isDragging = true;
+                    camState.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    downPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    camState.isDragging = false;
+                    camState.pinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && camState.isDragging) {
+                    const dx = e.touches[0].clientX - camState.prevMouse.x;
+                    const dy = e.touches[0].clientY - camState.prevMouse.y;
+                    camState.desiredTheta -= dx * 0.008;
+                    camState.desiredPhi = Math.max(0.25, Math.min(Math.PI / 2 - 0.04, camState.desiredPhi - dy * 0.008));
+                    camState.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    const dist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    camState.desiredRadius = Math.max(2.6, Math.min(11.5, camState.desiredRadius + (camState.pinchDist - dist) * 0.018));
+                    camState.pinchDist = dist;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', (e) => {
+                camState.isDragging = false;
+                if (e.changedTouches.length === 1) {
+                    const t = e.changedTouches[0];
+                    if (Math.hypot(t.clientX - downPos.x, t.clientY - downPos.y) < 10) {
+                        handle3DClick(t.clientX, t.clientY);
+                    }
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // UI: PPE Toggle Buttons
+            document.querySelectorAll('.ppe-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const key = btn.getAttribute('data-ppe');
+                    k3.ppe[key] = !k3.ppe[key];
+                    syncUIAndScene();
+                });
+            });
+
+            // UI: Equip Full APD
+            document.getElementById('btn-equip-all').addEventListener('click', () => {
+                Object.keys(k3.ppe).forEach(k => k3.ppe[k] = true);
+                updateGuidanceCard(
+                    'APD EQUIPPED',
+                    'PPE COMPLETE',
+                    'Full Insulated PPE Worn!',
+                    'Technician is wearing Helmet, Arc Goggles, 1000V Gloves, Safety Boots, and standing on the Dielectric Rubber Mat. Next: isolate power & apply LOTO.',
+                    'Status: PPE Ready (50%+)',
+                    'emerald'
+                );
+                syncUIAndScene();
+            });
+
+            // UI: Power Supply Isolator Switch
+            document.getElementById('btn-power').addEventListener('click', togglePowerIsolator);
+
+            // UI: LOTO Lockout & Tag
+            document.getElementById('btn-loto').addEventListener('click', toggleLOTO);
+
+            // UI: Zero-Voltage Test Verification
+            document.getElementById('btn-verify').addEventListener('click', () => {
+                if (k3.panelLive) {
+                    updateGuidanceCard(
+                        'TEST PEN READING: 220V!',
+                        'LIVE CIRCUIT',
+                        'Voltage Still Present!',
+                        'Your voltage tester detected 220V AC on the busbars! Turn OFF the Main Isolator and apply LOTO before testing for 0V again.',
+                        'Status: 220V AC Detected',
+                        'rose'
+                    );
+                    return;
+                }
+                k3.zeroVoltVerified = true;
+                updateGuidanceCard(
+                    'ZERO-VOLT CONFIRMED',
+                    '0.0 V AC',
+                    'Circuit Verified Dead (0V)',
+                    'Test-Before-Touch completed! The multimeter confirms 0.0V between phases and ground.',
+                    'Status: 0.0V Verified',
+                    'sky'
+                );
+                syncUIAndScene();
+            });
+
+            // UI: Fix Active Hazard / Use CO2 Extinguisher
+            document.getElementById('btn-fix-hazard').addEventListener('click', resolveActiveHazard);
+
+            // UI: Test Panel Touch
+            document.getElementById('btn-test-touch').addEventListener('click', evaluatePanelTouchTest);
+
+            // UI: Scenario Buttons
+            const scenButtons = document.querySelectorAll('.scen-btn');
+            scenButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const s = btn.getAttribute('data-scenario');
+                    setScenario(s);
+
+                    if (s === 'prep') {
+                        updateGuidanceCard('K3 SOP STEP 1', 'PUIL / NFPA 70E', 'Equip PPE & Apply LOTO', 'Equip all 5 APD items, isolate the Main Switch to OFF, attach the Red LOTO Padlock & Tag, and verify 0V.', 'Status: Ready for LOTO Drill', 'amber');
+                    } else if (s === 'water') {
+                        updateGuidanceCard('SCENARIO 2: WET FLOOR', 'CONDUCTIVE HAZARD', 'Water Spill Near Panel!', 'Water reduces skin resistance and creates a fatal path to ground. Dry the floor spill and ensure the Rubber Mat is placed before working.', 'Status: Wet Floor Hazard!', 'sky');
+                    } else if (s === 'wire') {
+                        updateGuidanceCard('SCENARIO 3: EXPOSED WIRE', 'INSULATION FAULT', 'Damaged Power Cable!', 'Frayed cable insulation exposes live copper conductors. Isolate power and insulate/replace the cable immediately.', 'Status: Exposed Copper!', 'amber');
+                    } else if (s === 'overload') {
+                        updateGuidanceCard('SCENARIO 4: ELECTRICAL FIRE', 'CLASS C FIRE', 'Overheated Panel Fire!', 'NEVER throw water on an electrical fire! Isolate main power and discharge the CO2 APAR extinguisher to smother the fire safely.', 'Status: ACTIVE FIRE!', 'rose');
+                    }
+
+                    scenButtons.forEach(b => {
+                        b.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold');
+                        b.classList.add('text-slate-300', 'font-medium');
+                    });
+                    btn.classList.remove('text-slate-300', 'font-medium');
+                    btn.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
+                });
+            });
+
+            // UI: Camera Presets
+            const camButtons = document.querySelectorAll('.cam-btn');
+            camButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const c = btn.getAttribute('data-cam');
+                    if (c === 'overview') {
+                        camState.desiredTheta = 0.42;
+                        camState.desiredPhi = 1.24;
+                        camState.desiredRadius = 6.8;
+                        camState.desiredTarget.set(0, 1.35, 0);
+                    } else if (c === 'ppe') {
+                        camState.desiredTheta = 0.35;
+                        camState.desiredPhi = 1.32;
+                        camState.desiredRadius = 3.6;
+                        camState.desiredTarget.set(-1.35, 1.2, 0.1);
+                    } else if (c === 'panel') {
+                        camState.desiredTheta = 0.15;
+                        camState.desiredPhi = 1.38;
+                        camState.desiredRadius = 3.1;
+                        camState.desiredTarget.set(0.2, 1.35, -0.1);
+                    }
+
+                    camButtons.forEach(b => {
+                        b.classList.remove('bg-sky-500', 'text-slate-950', 'font-bold');
+                        b.classList.add('text-slate-300', 'font-medium');
+                    });
+                    btn.classList.remove('text-slate-300', 'font-medium');
+                    btn.classList.add('bg-sky-500', 'text-slate-950', 'font-bold');
+                });
+            });
+        }
+
+        function togglePowerIsolator() {
+            if (k3.lotoLocked) {
+                updateGuidanceCard(
+                    'LOTO BLOCKED!',
+                    'LOCKED OUT',
+                    'Cannot Switch ON While Locked!',
+                    'The Red LOTO Padlock prevents switching the isolator back ON until maintenance is finished and the authorized technician removes their lock.',
+                    'Status: Protected by LOTO',
+                    'amber'
+                );
+                return;
+            }
+            k3.panelLive = !k3.panelLive;
+            if (k3.panelLive) {
+                k3.zeroVoltVerified = false;
+            }
+            syncUIAndScene();
+        }
+
+        function toggleLOTO() {
+            if (k3.panelLive) {
+                updateGuidanceCard(
+                    'ISOLATE POWER FIRST',
+                    'LOTO RULE',
+                    'Turn OFF Power Before Locking!',
+                    'LOTO devices can only be installed after the Main Isolator switch is placed in the OFF position.',
+                    'Status: Switch OFF Required',
+                    'rose'
+                );
+                return;
+            }
+            k3.lotoLocked = !k3.lotoLocked;
+            if (!k3.lotoLocked) {
+                k3.zeroVoltVerified = false;
+            }
+            syncUIAndScene();
+        }
+
+        function resolveActiveHazard() {
+            if (k3.hazards.fireActive) {
+                k3.hazards.fireActive = false;
+                updateGuidanceCard('FIRE EXTINGUISHED', 'CO2 APAR USED', 'Electrical Fire Smothered!', 'CO2 leaves no conductive residue and safely displaces oxygen. Remember to keep Main Power OFF and inspect damaged wiring.', 'Status: Fire Cleared', 'emerald');
+            } else if (k3.hazards.waterPuddle) {
+                k3.hazards.waterPuddle = false;
+                updateGuidanceCard('AREA DRIED', 'SLIP & SHOCK CLEARED', 'Wet Floor Hazard Removed!', 'The work zone floor is now dry. Always pair dry floors with a 1000V Rubber Dielectric Mat.', 'Status: Floor Dry & Safe', 'emerald');
+            } else if (k3.hazards.frayedCable) {
+                k3.hazards.frayedCable = false;
+                updateGuidanceCard('CABLE INSULATED', 'DOUBLE INSULATION', 'Damaged Cable Repaired!', 'Exposed copper conductors have been properly insulated and secured.', 'Status: Wiring Safe', 'emerald');
+            }
+            syncUIAndScene();
+        }
+
+        /**
+         * Handles Direct 3D Clicking on PPE Rack, Panel Switch, LOTO Tag, or Hazards
+         */
+        function handle3DClick(clientX, clientY) {
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(interactiveObjects, false);
+            if (hits.length === 0) return;
+
+            const key = hits[0].object.userData.clickKey;
+            if (key.startsWith('ppe_')) {
+                const ppeKey = key.replace('ppe_', '');
+                k3.ppe[ppeKey] = !k3.ppe[ppeKey];
+                syncUIAndScene();
+            } else if (key === 'toggle_power') {
+                togglePowerIsolator();
+            } else if (key === 'toggle_loto') {
+                toggleLOTO();
+            } else if (key === 'fix_hazard') {
+                resolveActiveHazard();
+            } else if (key === 'panel_touch') {
+                evaluatePanelTouchTest();
+            }
+        }
+
+        /**
+         * Main Render & Hazard Particle Animation Loop
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const t = clock.getElapsedTime();
+
+            // 1. Subtle breathing motion on Technician Avatar
+            if (meshes.techBodyGroup) {
+                meshes.techBodyGroup.position.y = Math.sin(t * 2.2) * 0.012;
+            }
+
+            // 2. Electric Shock / Arc Flash Effect when Unsafe Action occurs
+            if (k3.shockFlashTimer > 0) {
+                k3.shockFlashTimer -= dt;
+                meshes.shockLight.intensity = (Math.sin(t * 60) > 0) ? 4.5 : 0.2;
+            } else if (k3.hazards.fireActive) {
+                meshes.shockLight.color.setHex(0xf97316);
+                meshes.shockLight.intensity = 1.8 + Math.sin(t * 22) * 0.6;
+            } else {
+                meshes.shockLight.color.setHex(0x38bdf8);
+                meshes.shockLight.intensity = 0;
+            }
+
+            // 3. Animate Fire Flames in Scenario 4
+            if (k3.hazards.fireActive) {
+                meshes.sparkParticles.forEach(flame => {
+                    const flicker = 0.8 + Math.sin(t * 18 + flame.userData.phase) * 0.35;
+                    flame.scale.set(1, flicker, 1);
+                    flame.position.y = Math.sin(t * 10 + flame.userData.phase) * 0.06;
+                });
+            }
+
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        // Launch K3 Training Simulator on load
+        window.onload = function () {
+            init();
+            animate();
+        };
+    </script>
+</body>
+
+</html>
